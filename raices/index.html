@@ -654,7 +654,7 @@ window.GH = (() => {
   document.addEventListener("visibilitychange", () => { if (document.hidden) { if (G.dirty.size || G.pend.length) { clearTimeout(guardT); guardar(); } } else revisarRemoto(); });
 
   /* ---------- entrar ---------- */
-  function pantalla(html) { $("#app-root").innerHTML = `<div class="gh-login"><div class="card"><div class="gh-logo">Raíces <span>CRM</span></div>${html}</div></div>`; }
+  function pantalla(html) { document.title = "Raíces · CRM"; $("#app-root").innerHTML = `<div class="gh-login"><div class="card"><div class="gh-logo">Raíces <span>CRM</span></div>${html}</div></div>`; }
   function login(msg, pideToken) {
     const tok = pideToken || !G.token;
     pantalla(`<form id="gh-f" class="form" style="display:grid;gap:14px">
