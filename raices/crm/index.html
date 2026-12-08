@@ -620,7 +620,7 @@ window.GH = (() => {
   async function claudeJSON(prompt, opts = {}) {
     const clave = localStorage.getItem("raices-ia");
     if (!clave) throw {code: "not_granted"};
-    if (!sdk) sdk = (await import("https://esm.sh/@anthropic-ai/sdk")).default;
+    if (!sdk) sdk = (await import("https://esm.sh/@anthropic-ai/sdk@1.18.0")).default;
     const client = new sdk({apiKey: clave, dangerouslyAllowBrowser: true});
     const content = [];
     for (const b of (opts.images || []).slice(0, 4)) content.push({type: "image", source: {type: "base64", media_type: b.type === "image/png" ? "image/png" : "image/jpeg", data: await blobB64(b)}});
