@@ -661,8 +661,9 @@ window.GH = (() => {
         <li>Abra <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>.</li>
         <li>Nombre: <b>Raíces CRM</b>. Vencimiento: el más largo que le deje.</li>
         <li>En <b>Repository access</b> escoja <b>Only select repositories</b> y marque <b>${esc(REPO)}</b>.</li>
-        <li>En <b>Permissions → Repository permissions → Contents</b> escoja <b>Read and write</b>.</li>
+        <li>En <b>Permissions</b> toque <b>Add permissions</b> (o abra <b>Repository permissions</b>), busque <b>Contents</b> y póngalo en <b>Read and write</b>. Sin esto la llave solo deja leer.</li>
         <li>Toque <b>Generate token</b>, cópiela y péguela aquí. Se pide una sola vez en cada teléfono o computadora.</li></ol></details>` : ""}
+      ${tok ? "" : `<button type="button" class="btn ghost sm" id="gh-otra" style="justify-self:start">Usar otra llave de GitHub</button>`}
       <label class="opt"><input type="checkbox" id="gh-rec" ${G.recordar ? "checked" : ""}><span>Recordar en este dispositivo<small>No tendrá que escribir la clave cada vez. Desmárquelo en una computadora prestada.</small></span></label>
       <button class="btn pri" id="gh-go">Entrar</button></form>`);
     $("#gh-f").onsubmit = async e => {
@@ -674,6 +675,7 @@ window.GH = (() => {
       try { await abrir(pass); }
       catch (err) { G.key = null; login(err.message || "No se pudo entrar.", err.token); }
     };
+    const otra = $("#gh-otra"); if (otra) otra.onclick = async () => { G.token = ""; await kv("del", "s"); login(msg, true); };
     setTimeout(() => $("#gh-pass")?.focus(), 50);
   }
   async function abrir(pass, keyGuardada) {
@@ -682,7 +684,8 @@ window.GH = (() => {
     catch (e) { if (e.code === 401 || e.code === 403 || e.code === 404) throw {message: "GitHub no aceptó la llave. Revise que tenga acceso al repositorio " + REPO + " con permiso de escritura en Contents.", token: true}; throw e; }
     if (!head) {
       const m = await ref(MAIN);
-      await gh("POST", "/git/refs", {ref: "refs/heads/" + DATOS, sha: m});
+      try { await gh("POST", "/git/refs", {ref: "refs/heads/" + DATOS, sha: m}); }
+      catch (e) { if (e.code === 401 || e.code === 403 || e.code === 404) throw {message: "La llave de GitHub solo deja leer. Edítela en GitHub: en Repository access escoja «Only select repositories» → " + REPO + ", y en Permissions → Contents escoja «Read and write». Luego vuelva a pegarla aquí.", token: true}; throw e; }
       head = m;
     }
     const r = await leerDatos(head).catch(e => { if (e.code === 404) return null; throw e; });
