@@ -394,6 +394,8 @@ dialog.lb::backdrop{background:rgba(12,7,4,.9)}
 @media(max-width:700px){.recr{grid-template-columns:56px minmax(0,1fr)}.recr .seg{grid-column:1/-1}.seg.cat{grid-template-columns:repeat(2,minmax(0,1fr))}.phero.hasbg{min-height:82vh;padding-top:90px}.hcap b{font-size:19px}.share .lk{flex-wrap:wrap}.mini3 b{font-size:24px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 
+.rnom{display:flex;align-items:center;gap:8px;min-width:0}.rnom b{white-space:nowrap}.rnom .inp{min-height:36px;padding:5px 10px;font-size:15px;font-weight:600}
+
 .gh-login{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg)}
 .gh-login .card{width:min(460px,100%)}
 .gh-logo{font-family:var(--ser, "Cormorant Garamond", serif);font-size:38px;letter-spacing:.14em;margin-bottom:6px}
@@ -408,6 +410,9 @@ dialog.lb::backdrop{background:rgba(12,7,4,.9)}
 .gh-st[data-s=sav]::before{content:"● ";color:var(--miel)}
 .gh-st[data-s=err]{color:var(--cer)}
 @media (max-width:900px){.gh-st{right:auto;left:50%;bottom:10px;transform:translateX(-50%);white-space:nowrap}}
+
+.gh-st[data-s=ok]{animation:ghfade 5s forwards}
+@keyframes ghfade{0%,70%{opacity:1}100%{opacity:0}}
 </style>
 </head>
 <body>
@@ -767,7 +772,7 @@ window.GH = (() => {
       <p style="font-size:15px"><b>iPhone:</b> en WhatsApp toque la foto → <b>Compartir</b> → <b>Guardar imagen</b>. Luego aquí, en <a href="#subir">Subir fotos</a>, escójalas de su galería (puede escoger muchas a la vez).</p>
       <p class="mut" style="font-size:14px">WhatsApp achica las fotos al enviarlas. Para la mejor calidad, mande las fotos como <b>Documento</b> o súbalas directo de la galería del teléfono que las tomó.</p></section></div>
       <section class="card form" style="margin-top:16px"><h2>IA para nombrar y clasificar (opcional)</h2>
-      <p class="mut" style="font-size:14px">Con una clave de Anthropic, cada pieza nueva recibe nombre según su forma, categoría, textos en español e inglés y valoración. Sin clave, la pieza recibe el nombre provisional «Pieza única», la categoría Clásica y su precio; usted escoge la categoría con un toque y le cambia el nombre cuando quiera. La clave se guarda solo en este dispositivo y cada análisis tiene un costo pequeño en su cuenta de Anthropic.</p>
+      <p class="mut" style="font-size:14px">Con una clave de Anthropic, cada pieza nueva recibe nombre según su forma, categoría, textos en español e inglés y valoración. Sin clave (gratis), cada pieza recibe un nombre de la Zona de Los Santos, como «Raíz de Tarrazú», la categoría Clásica y su precio; usted escoge la categoría con un toque y cambia el nombre en Subir fotos. La clave se guarda solo en este dispositivo y cada análisis tiene un costo pequeño en su cuenta de Anthropic.</p>
       <div class="row"><input class="inp" id="gh-ia" type="password" placeholder="${ia ? "Clave guardada en este dispositivo" : "sk-ant-…"}" style="max-width:360px"><button class="btn" type="button" data-a="ghIA">${ia ? "Cambiar clave" : "Guardar clave"}</button>${ia ? `<button class="btn ghost" type="button" data-a="ghIAx">Quitar</button>` : ""}</div></section>`;
   }
   const acciones = {
@@ -1603,10 +1608,17 @@ async function mejorarTodas() {
 }
 
 /* ---------- crear piezas e IA ---------- */
+/* nombres de la Zona de Los Santos para piezas nuevas cuando no hay IA (gratis, sin conexión) */
+const NOMBRES = ["Raíz de Tarrazú", "Brazo de Dota", "Sendero del cafetal", "Neblina de San Marcos", "Guardián de la montaña", "Abrazo de León Cortés", "Rama de Santa María", "Cosecha de diciembre", "Tronco de San Pablo", "Camino de Frailes", "Raíz de Copey", "Vuelta de la quebrada", "Raíz de la ladera", "Mirador de Dota", "Raíz del beneficio", "Brazo de la neblina", "Sombra de cafetal", "Raíz de altura", "Raíz del cafetal viejo", "Tronco de la finca", "Raíz de Jardín", "Brazo de San Lorenzo", "Camino de Llano Bonito", "Cosecha de enero", "Raíz de la madrugada", "Brazo del recolector", "Sendero de Los Santos", "Raíz del primer café", "Tronco de la cuesta", "Rama del amanecer", "Raíz del río Pirrís", "Abrazo del cafetal", "Guardián de Tarrazú", "Raíz de la cosecha", "Brazo de Santa Cruz"];
+function nombreLibre(n) {
+  const usados = new Set([...ST.P.values()].map(p => norm(p.nombre)));
+  const libres = NOMBRES.filter(x => !usados.has(norm(x)));
+  return libres.length ? libres[Math.floor(Math.random() * libres.length)] : "Raíz de Los Santos N.° " + fmtN(n);
+}
 async function crearPieza(fotos) {
   const p = {id: uid(), n: nextN(), nombre: "", linea: "clasica", ch: 1, detalle: "", detalle_en: "", medidas: "", precio: null, precioAuto: true, estado: "borrador", f: {tamano: 3, complejidad: 3, acabado: 3, veta: 3, rareza: 3}, horas: 0, costo: 0, fotos, log: [], creada: Date.now()};
   p.precio = valorar(p).valor;
-  if (fotos.length && !(ST.S.autoIA && ST.sample && ST.imgOK)) { p.nombre = "Pieza única"; p.nomProv = true; }
+  if (fotos.length && !(ST.S.autoIA && ST.sample && ST.imgOK)) { p.nombre = nombreLibre(p.n); p.nomProv = true; }
   if (fotos.length) { ST.recientes = [p.id, ...ST.recientes.filter(x => x !== p.id)].slice(0, 60); }
   await savePieza(p, fotos.length ? `Pieza creada con ${fotos.length} ${fotos.length === 1 ? "foto" : "fotos"}` : "Pieza creada");
   if (fotos.length && ST.S.autoIA && ST.sample && ST.imgOK) encolarIA(p.id);
@@ -1679,11 +1691,11 @@ async function analizarAuto(id) {
 /* ---------- subir fotos ---------- */
 ST.upq = []; ST.upMode = "una";
 V.subir = {
-  shell: () => `<header class="vh"><div><h1>Subir fotos</h1><p>El original se guarda intacto. Para el catálogo se hace una versión 4K con más nitidez, luz y color. Cada pieza recibe nombre, categoría y precio.</p></div></header>
+  shell: () => `<header class="vh"><div><h1>Subir fotos</h1><p>${window.GH ? "" : "El original se guarda intacto. "}Para el catálogo se hace una versión 4K con más nitidez, luz y color. Cada pieza recibe nombre, categoría y precio.</p></div></header>
   ${ST.assets ? `<label class="drop" id="drop"><input type="file" accept="image/*" multiple class="sr" data-c="files">${ic("upload")}<h2>Arrastre aquí las fotos de las piezas</h2><p class="mut">o toque para escogerlas del celular o la computadora. Puede subir decenas a la vez.</p></label>` : `<div class="empty">Esta vista no puede subir fotos. Ábrala como dueña o editora del artifact.</div>`}
   <div class="g2" style="margin-top:16px"><section class="card"><h2>Cómo agrupar las fotos</h2><div class="opts" role="radiogroup">${[["una", "Una pieza por foto", "Cada foto es una pieza distinta."], ["auto", "Por la hora de la foto", "Las fotos tomadas seguidas (menos de 2 minutos entre una y otra) se juntan en la misma pieza."], ["grupo", "Todas son de la misma pieza", "Esta subida completa es una sola pieza con varias fotos."], ["bandeja", "Dejarlas en la bandeja", "Decido después qué fotos van juntas."]].map(([k, t, s]) => `<label class="opt"><input type="radio" name="upm" value="${k}" data-c="upm" ${ST.upMode === k ? "checked" : ""}><span>${t}<small>${s}</small></span></label>`).join("")}</div></section>
-  <section class="card"><h2>Al crear cada pieza</h2><div class="opts"><label class="opt"><input type="checkbox" data-c="aj" data-k="autoIA" ${ST.S.autoIA ? "checked" : ""} ${ST.sample && ST.imgOK ? "" : "disabled"}><span>Analizar las fotos con IA<small>${ST.sample && ST.imgOK ? "Le pone nombre, línea, descripción en español e inglés y los factores para calcular el valor." : "La IA no está disponible en esta vista."}</small></span></label><label class="opt"><input type="checkbox" data-c="aj" data-k="mejorar" ${ST.S.mejorar !== false ? "checked" : ""}><span>Mejorar las fotos a 4K<small>Amplía a 3840 px, limpia, enfoca y ajusta la luz. El original queda sin tocar.</small></span></label><label class="opt"><input type="checkbox" data-c="aj" data-k="pubDirecto" ${ST.S.pubDirecto ? "checked" : ""}><span>Publicarla en el catálogo como disponible<small>Con el valor calculado como precio. Si lo apaga, queda en borrador para revisarla.</small></span></label></div></section></div>
-  <section class="card" style="margin-bottom:16px"><h2>Recién subidas: confirme la categoría</h2><p class="mut" style="font-size:14px;margin:-4px 0 10px">${ST.sample && ST.imgOK ? "La IA propone una; toque otra si no le parece." : "Toque la categoría de cada pieza: con eso queda lista y pasa al catálogo. El nombre lo puede cambiar tocando la foto."} El precio se ajusta solo a la categoría hasta que usted escriba uno.</p><div id="rec"></div></section>
+  <section class="card"><h2>Al crear cada pieza</h2><div class="opts"><label class="opt"><input type="checkbox" data-c="aj" data-k="autoIA" ${ST.S.autoIA ? "checked" : ""} ${ST.sample && ST.imgOK ? "" : "disabled"}><span>Analizar las fotos con IA<small>${ST.sample && ST.imgOK ? "Le pone nombre, línea, descripción en español e inglés y los factores para calcular el valor." : (window.GH ? "Sin clave de IA: el nombre se pone solo y es gratis. La clave es opcional, en Ajustes." : "La IA no está disponible en esta vista.")}</small></span></label><label class="opt"><input type="checkbox" data-c="aj" data-k="mejorar" ${ST.S.mejorar !== false ? "checked" : ""}><span>Mejorar las fotos a 4K<small>Amplía a 3840 px, limpia, enfoca y ajusta la luz.${window.GH ? "" : " El original queda sin tocar."}</small></span></label><label class="opt"><input type="checkbox" data-c="aj" data-k="pubDirecto" ${ST.S.pubDirecto ? "checked" : ""}><span>Publicarla en el catálogo como disponible<small>Con el valor calculado como precio. Si lo apaga, queda en borrador para revisarla.</small></span></label></div></section></div>
+  <section class="card" style="margin-bottom:16px"><h2>Recién subidas: confirme la categoría</h2><p class="mut" style="font-size:14px;margin:-4px 0 10px">${ST.sample && ST.imgOK ? "La IA propone una; toque otra si no le parece." : "Cada pieza recibe un nombre de la Zona de Los Santos; cámbielo aquí mismo si quiere. Toque su categoría: con eso queda lista y pasa al catálogo."} El precio se ajusta solo a la categoría hasta que usted escriba uno.</p><div id="rec"></div></section>
   <section class="card" style="margin-bottom:16px"><h2>Subidas</h2><div class="q" id="up-q"></div></section>
   <section class="card" style="margin-bottom:16px"><div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="font-size:26px">Bandeja</h2><div class="row" id="tray-act"></div></div><div id="tray"></div></section>
   <section class="card"><h2>Cola de la IA</h2><div id="iaq"></div></section>`,
@@ -1695,7 +1707,7 @@ V.subir = {
   },
   list() {
     const R = ST.recientes.map(id => ST.P.get(id)).filter(Boolean);
-    $("#rec").innerHTML = R.length ? R.map(p => `<div class="recr"><button type="button" class="rth" data-a="abrirP" data-id="${esc(p.id)}" aria-label="Abrir N.° ${fmtN(p.n)}">${thumbOf(p) ? `<img src="${blob(thumbOf(p))}" alt="">` : ""}</button><div class="rtx"><b>N.° ${fmtN(p.n)} · ${esc(p.nombre || (ST.iaCur === p.id ? "Analizando…" : ST.iaQ.includes(p.id) ? "En cola de la IA…" : "Sin nombre"))}</b><small>${crc(p.precio)}${p.precioAuto ? " · automático" : ""} · ${esc(ESTADOS[p.estado]?.l || "")}</small></div><div class="seg cat sm" role="group" aria-label="Categoría de N.° ${fmtN(p.n)}">${Object.keys(LINEAS).map(k => `<button type="button" data-a="setLin" data-id="${esc(p.id)}" data-l="${k}" aria-pressed="${p.linea === k}">${LCORTA[k]}</button>`).join("")}</div></div>`).join("") : `<p class="mut">Cuando suba fotos, las piezas nuevas aparecen aquí para confirmar su categoría.</p>`;
+    if (!$("#rec")?.contains(document.activeElement)) $("#rec").innerHTML = R.length ? R.map(p => `<div class="recr"><button type="button" class="rth" data-a="abrirP" data-id="${esc(p.id)}" aria-label="Abrir N.° ${fmtN(p.n)}">${thumbOf(p) ? `<img src="${blob(thumbOf(p))}" alt="">` : ""}</button><div class="rtx">${!p.nombre && (ST.iaCur === p.id || ST.iaQ.includes(p.id)) ? `<b>N.° ${fmtN(p.n)} · ${ST.iaCur === p.id ? "Analizando…" : "En cola de la IA…"}</b>` : `<label class="rnom"><b>N.° ${fmtN(p.n)}</b><input class="inp" data-c="recNom" data-id="${esc(p.id)}" value="${esc(p.nombre || "")}" placeholder="Nombre de la pieza" aria-label="Nombre de la pieza N.° ${fmtN(p.n)}" maxlength="80"></label>`}<small>${crc(p.precio)}${p.precioAuto ? " · automático" : ""} · ${esc(ESTADOS[p.estado]?.l || "")}</small></div><div class="seg cat sm" role="group" aria-label="Categoría de N.° ${fmtN(p.n)}">${Object.keys(LINEAS).map(k => `<button type="button" data-a="setLin" data-id="${esc(p.id)}" data-l="${k}" aria-pressed="${p.linea === k}">${LCORTA[k]}</button>`).join("")}</div></div>`).join("") : `<p class="mut">Cuando suba fotos, las piezas nuevas aparecen aquí para confirmar su categoría.</p>`;
     $("#up-q").innerHTML = ST.upq.length ? ST.upq.slice(0, 60).map(it => `<div class="qi" id="q-${it.k}"><img class="thumb" src="${it.url}" alt=""><div><b>${esc(it.name)}</b><div class="pb"><i style="width:${Math.round(it.prog * 100)}%"></i></div></div><span class="${it.err ? "" : "mut"}" style="${it.err ? "color:var(--cer)" : ""}">${esc(it.st)}</span></div>`).join("") : `<p class="mut">Todavía no ha subido fotos en esta sesión.</p>`;
     const B = [...ST.B.values()].sort((a, b) => (a.tm || 0) - (b.tm || 0));
     for (const id of [...ST.sel]) if (!ST.B.has(id)) ST.sel.delete(id);
@@ -1703,7 +1715,7 @@ V.subir = {
     const k = ST.sel.size;
     $("#tray-act").innerHTML = B.length ? `<button class="btn sm" type="button" data-a="trAll">${k === B.length ? "Quitar selección" : "Seleccionar todas"}</button><button class="btn sm pri" type="button" data-a="trUna" ${k ? "" : "disabled"}>Una pieza con ${k || ""} ${k === 1 ? "foto" : "fotos"}</button><button class="btn sm" type="button" data-a="trCada" ${k ? "" : "disabled"}>Una pieza por foto</button><button class="btn sm" type="button" data-a="trAdd" ${k ? "" : "disabled"}>Agregar a una pieza</button><button class="btn sm" type="button" data-a="trDel" ${k ? "" : "disabled"}>${ic("trash")}</button>` : "";
     const q = ST.iaQ.map(id => ST.P.get(id)).filter(Boolean);
-    $("#iaq").innerHTML = q.length ? q.map(p => `<div class="call"><div><strong>N.° ${fmtN(p.n)}</strong><small>${ST.iaCur === p.id ? "Analizando las fotos…" : "En espera"}</small></div><button class="btn sm" type="button" data-a="abrirP" data-id="${esc(p.id)}">Abrir</button></div>`).join("") + (ST.iaPausa ? `<button class="btn sm" type="button" data-a="iaSeguir">Reintentar la cola</button>` : "") : `<p class="mut">${ST.sample && ST.imgOK ? "Nada en cola. Cada pieza nueva se analiza aquí, una por una." : "La IA no está disponible en esta vista."}</p>`;
+    $("#iaq").innerHTML = q.length ? q.map(p => `<div class="call"><div><strong>N.° ${fmtN(p.n)}</strong><small>${ST.iaCur === p.id ? "Analizando las fotos…" : "En espera"}</small></div><button class="btn sm" type="button" data-a="abrirP" data-id="${esc(p.id)}">Abrir</button></div>`).join("") + (ST.iaPausa ? `<button class="btn sm" type="button" data-a="iaSeguir">Reintentar la cola</button>` : "") : `<p class="mut">${ST.sample && ST.imgOK ? "Nada en cola. Cada pieza nueva se analiza aquí, una por una." : (window.GH ? "Sin clave de IA: el nombre se pone solo y es gratis. La clave es opcional, en Ajustes." : "La IA no está disponible en esta vista.")}</p>`;
   }
 };
 async function subirArchivos(files) {
@@ -2099,6 +2111,7 @@ const I = {
   propMsg: t => { DR.prop.msg = t.value; }
 };
 const C = {
+  recNom: async t => { const p = clone(ST.P.get(t.dataset.id)), v = t.value.trim().slice(0, 80); if (!p || !v || v === p.nombre) return; p.nombre = v; delete p.nomProv; await savePieza(p, "Nombre: " + v); toast("Nombre guardado."); },
   ed: t => { DR.ed[t.dataset.k] = t.value; DR.dirty = true; marcarDirty(); if (t.dataset.k === "linea") edValUpd(); if (DR.kind === "pieza" && t.dataset.k === "cliente") edRender(); },
   edv: t => { DR.ed.venta = {...(DR.ed.venta || {}), [t.dataset.k]: t.value}; DR.dirty = true; marcarDirty(); },
   edOculta: t => { DR.ed.oculta = t.checked; DR.dirty = true; marcarDirty(); },
