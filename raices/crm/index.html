@@ -707,34 +707,57 @@ window.GH = (() => {
   /* ---------- entrar ---------- */
   function pantalla(html) { document.title = "Raíces · CRM"; $("#app-root").innerHTML = `<div class="gh-login"><div class="card"><div class="gh-logo">Raíces <span>CRM</span></div>${html}</div></div>`; }
   function login(msg, pideToken) {
-    const tok = pideToken || !G.token;
-    pantalla(`<div class="gh-conn"><b>¿Ya usa el CRM en la computadora?</b><p>Conecte este teléfono sin contraseñas: en la computadora abra <b>Ajustes → Conectar mi celular</b> y escanee el código con la cámara.</p><button type="button" class="btn" id="gh-pegar">Tengo el enlace: pegarlo aquí</button></div>
-      <form id="gh-f" class="form" style="display:grid;gap:14px">
-      <p class="mut">O entre con su clave del CRM y su llave de GitHub:</p>
+    const tok = !!pideToken;
+    pantalla(`<form id="gh-f" class="form" style="display:grid;gap:14px">
       ${msg ? `<p class="gh-err">${esc(msg)}</p>` : ""}
       <label class="fld"><span>Clave del CRM</span><input class="inp" id="gh-pass" type="password" autocomplete="current-password" required></label>
-      ${tok ? `<label class="fld"><span>Llave de GitHub</span><input class="inp" id="gh-tok" type="password" autocomplete="off" placeholder="github_pat_…" required></label>
+      ${tok ? `<label class="fld"><span>Llave de GitHub (solo esta vez)</span><input class="inp" id="gh-tok" type="password" autocomplete="off" placeholder="github_pat_…" required></label>
       <details class="gh-help"><summary>¿Cómo saco la llave de GitHub?</summary><ol>
         <li>En el navegador, entre a GitHub con su cuenta.</li>
         <li>Abra <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a>.</li>
         <li>Nombre: <b>Raíces CRM</b>. Vencimiento: el más largo que le deje.</li>
         <li>En <b>Repository access</b> escoja <b>Only select repositories</b> y marque <b>${esc(REPO)}</b>.</li>
         <li>En <b>Permissions</b> toque <b>Add permissions</b> (o abra <b>Repository permissions</b>), busque <b>Contents</b> y póngalo en <b>Read and write</b>. Sin esto la llave solo deja leer.</li>
-        <li>Toque <b>Generate token</b>, cópiela y péguela aquí. Se pide una sola vez en cada teléfono o computadora.</li></ol></details>` : ""}
-      ${tok ? "" : `<button type="button" class="btn ghost sm" id="gh-otra" style="justify-self:start">Usar otra llave de GitHub</button>`}
-      <label class="opt"><input type="checkbox" id="gh-rec" ${G.recordar ? "checked" : ""}><span>Recordar en este dispositivo<small>No tendrá que escribir la clave cada vez. Desmárquelo en una computadora prestada.</small></span></label>
-      <button class="btn pri" id="gh-go">Entrar</button></form>`);
+        <li>Toque <b>Generate token</b>, cópiela y péguela aquí. Queda guardada (cifrada con su clave) y no se vuelve a pedir.</li></ol></details>` : ""}
+      <label class="opt"><input type="checkbox" id="gh-rec" ${G.recordar ? "checked" : ""}><span>Recordar en este dispositivo<small>La próxima vez entra directo, sin escribir nada.</small></span></label>
+      <button class="btn pri" id="gh-go">Entrar</button>
+      <button type="button" class="btn ghost sm" id="gh-pegar" style="justify-self:start">¿Olvidó la clave? Conectar con el código de otro dispositivo</button></form>`);
     $("#gh-f").onsubmit = async e => {
       e.preventDefault();
       const b = $("#gh-go"); b.disabled = true; b.textContent = "Abriendo…";
       const pass = $("#gh-pass").value, t = $("#gh-tok")?.value.trim();
-      if (t) G.token = t;
       G.recordar = $("#gh-rec").checked;
-      try { await abrir(pass); }
-      catch (err) { G.key = null; login(err.message || "No se pudo entrar.", err.token); }
+      try {
+        if (t) { G.token = t; await abrir(pass); }
+        else await soloClave(pass);
+      } catch (err) { G.key = null; login(err.message || "No se pudo entrar.", err.token); }
     };
-    const otra = $("#gh-otra"); if (otra) otra.onclick = async () => { G.token = ""; await kv("del", "s"); login(msg, true); };
     $("#gh-pegar").onclick = () => conectar("");
+    setTimeout(() => $("#gh-pass")?.focus(), 50);
+  }
+  /* entrar solo con la clave: los datos cifrados se leen sin llave (el repositorio es público) y adentro va la llave de GitHub */
+  async function publico(path, raw) {
+    const r = await fetch(API + path, {cache: "no-store", headers: {Accept: raw ? "application/vnd.github.raw" : "application/vnd.github+json"}});
+    if (!r.ok) throw {code: r.status};
+    return raw ? r.text() : r.json();
+  }
+  async function soloClave(pass) {
+    let txt;
+    try {
+      const head = (await publico("/git/ref/heads/" + DATOS)).object.sha;
+      txt = await publico("/contents/" + FILE_DATOS + "?ref=" + head, true);
+    } catch (e) {
+      if (G.token) return abrir(pass);
+      throw {message: e.code === 404 ? "Primera vez: pegue la llave de GitHub una sola vez." : "No se pudo conectar con GitHub. Revise el internet e intente de nuevo.", token: e.code === 404};
+    }
+    const key = await derivar(pass, saltDe(txt));
+    let data;
+    try { data = await descifrar(txt, key); } catch (e) { throw {message: "Esa clave no es la correcta."}; }
+    const t = data.privado?.gh?.token || G.token;
+    if (!t) throw {message: "Falta un paso, solo esta vez: pegue la llave de GitHub. Después entra solo con la clave.", token: true};
+    G.token = t;
+    try { await abrir("", key); }
+    catch (e) { if (e.token) throw {message: "La llave de GitHub guardada ya no sirve (pudo vencer). Pegue una nueva, solo esta vez.", token: true}; throw e; }
   }
   function conectar(pack, msg) {
     pantalla(`<form id="gh-c" class="form" style="display:grid;gap:14px">
@@ -813,6 +836,7 @@ window.GH = (() => {
     let data;
     try { data = await descifrar(r.txt, key); } catch (e) { throw {message: keyGuardada ? "La clave cambió. Escríbala de nuevo." : "Esa clave no es la correcta."}; }
     Object.assign(G, {key, salt: saltDe(r.txt), data, datosSha: r.sha, head, txt: r.txt});
+    if (data.privado?.gh?.token !== G.token) escribir("privado/gh", {token: G.token, t: Date.now()});
     const l = await listarFotos(head); G.fotos = l.fotos;
     if (G.recordar) await kv("put", "s", {token: G.token, key}); else await kv("del", "s");
     try { sessionStorage.setItem("raices-adm", "1"); } catch (e) {}
@@ -976,7 +1000,7 @@ window.GH = (() => {
     ghVincular: () => vincular(),
     ghSalir: async () => {
       if (G.dirty.size || G.pend.length) { await guardar(); }
-      if (!(await app().ask("¿Cerrar sesión en este dispositivo?", "Para volver a entrar necesitará la clave del CRM y la llave de GitHub.", "Cerrar sesión", "Cancelar"))) return;
+      if (!(await app().ask("¿Cerrar sesión en este dispositivo?", "Para volver a entrar solo necesitará la clave del CRM.", "Cerrar sesión", "Cancelar"))) return;
       await kv("del", "s"); try { sessionStorage.removeItem("raices-adm"); } catch (e) {}
       location.replace(location.pathname);
     },
