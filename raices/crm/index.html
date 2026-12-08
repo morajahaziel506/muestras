@@ -399,6 +399,24 @@ dialog.lb::backdrop{background:rgba(12,7,4,.9)}
 @media (pointer:coarse){.solo-cel{display:inline}.solo-pc{display:none}.btn.cam{display:flex;width:100%;min-height:54px;margin-top:10px;font-size:16px}.drop{padding:28px 16px}}
 .calidad{margin:14px 0 16px;padding:14px 18px}.calidad summary{cursor:pointer}.calidad ul{margin:10px 0 0 18px;display:grid;gap:7px;font-size:15px}
 .okq{color:#2f7d4a;font-weight:600}.malq{color:var(--cer);font-weight:600}
+/* fondo de estudio */
+.fsw{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
+.fs{position:relative;display:flex;flex-direction:column;gap:3px;padding:8px;border:1.5px solid var(--lin);border-radius:14px;cursor:pointer;background:var(--sf)}
+.fs input{position:absolute;opacity:0;pointer-events:none}
+.fs:has(input:checked){border-color:var(--miel);box-shadow:0 0 0 2px var(--miel) inset}
+.fs:has(input:focus-visible){outline:2px solid var(--miel);outline-offset:2px}
+.fs .sw{display:grid;place-items:center;aspect-ratio:4/3;border-radius:10px;border:1px solid rgba(0,0,0,.08);margin-bottom:4px}
+.fs .sw0{background:repeating-linear-gradient(45deg,#efe7dc 0 8px,#f7f1e8 8px 16px);font-size:13.5px;font-weight:600;color:#6b5a4c}
+.fs b{font-size:14.5px}.fs small{font-size:12.5px;color:var(--mut);line-height:1.3}
+.fprog{display:grid;gap:8px;margin-top:12px}
+.fpi{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:var(--sf2);font-size:14.5px}
+.fpi:not(.err){justify-content:flex-start}
+.fpi.err{background:light-dark(#f8e6e3,#3a1a1d)}
+.spin{width:16px;height:16px;flex:none;border-radius:50%;border:2.5px solid var(--lin);border-top-color:var(--miel);animation:fspin 1s linear infinite}
+@keyframes fspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+.fpend{color:var(--miel);font-weight:600}
+.inp.sm.fsel{width:auto;min-height:0;padding:6px 10px;font-size:14px}
 
 .gh-login{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg)}
 .gh-login .card{width:min(460px,100%)}
@@ -605,8 +623,8 @@ window.GH = (() => {
   }
   async function leerDatos(commit) { const txt = await gh("GET", "/contents/" + FILE_DATOS + "?ref=" + commit, null, "application/vnd.github.raw"); return {txt, sha: await gitSha(txt)}; }
   async function mezclarRemoto(head, mios) {
-    const r = await leerDatos(head);
-    if (r.sha !== G.datosSha) {
+    const r = await leerDatos(head), cambio = r.sha !== G.datosSha;
+    if (cambio) {
       let remoto;
       try { remoto = await descifrar(r.txt, G.key); }
       catch (e) { throw {message: "La clave del CRM cambió en otro dispositivo. Cierre sesión y entre con la clave nueva."}; }
@@ -617,10 +635,11 @@ window.GH = (() => {
     }
     const l = await listarFotos(head); for (const [k, v] of l.fotos) G.fotos.set(k, v);
     G.head = head;
+    return cambio;
   }
   async function revisarRemoto() {
     if (!G.key || G.saving || G.dirty.size || G.pend.length || document.hidden) return;
-    try { const h = await ref(DATOS); if (h && h !== G.head) { await mezclarRemoto(h, new Set()); app()?.toast("Se cargaron cambios hechos en otro dispositivo."); } } catch (e) {}
+    try { const h = await ref(DATOS); if (h && h !== G.head && await mezclarRemoto(h, new Set())) app()?.toast("Se cargaron cambios hechos en otro dispositivo."); } catch (e) {}
   }
 
   /* ---------- fotos ---------- */
@@ -807,6 +826,7 @@ window.GH = (() => {
     if (!location.hash || location.hash === "#") history.replaceState(null, "", "#inicio");
     a.arrancarAdmin().then(() => { estado(); fotosCompartidas(); if (G.data.privado?.ajustes?.claveTemporal) setTimeout(() => cambiarClave(true), 600); });
     setInterval(revisarRemoto, 60000);
+    setInterval(revisarFondos, 20000); setTimeout(revisarFondos, 3000);
   }
   async function cambiarClave(primera) {
     const a = app();
@@ -821,6 +841,76 @@ window.GH = (() => {
     if (G.recordar) await kv("put", "s", {token: G.token, key: G.key});
     a.toast(G.error ? G.error : "Clave guardada.");
   }
+
+  /* ---------- quitar el fondo: lo hace GitHub Actions (.github/workflows/raices-fondos.yml) ---------- */
+  const DIR_FONDOS = DIR + "/crm/fondos/", ESPERA_FONDO = 45 * 60000;
+  const pedidos = () => Object.entries(coll("fondos")).map(([id, d]) => ({id, ...d}));
+  async function pedirFondo(ids, estilo) {
+    ids = [...new Set(ids.filter(x => /^[a-f0-9]{16,64}$/.test(x)))];
+    if (!ids.length) return null;
+    clearTimeout(guardT); await guardar();
+    if (G.pend.length) throw {message: G.error || "Primero hay que terminar de guardar las fotos. Intente de nuevo en un momento."};
+    const id = nuevoId().slice(0, 12), d = {ids, estilo, t: Date.now(), hechos: {}, errores: {}, lotes: []};
+    try { await gh("POST", "/dispatches", {event_type: "raices-fondos", client_payload: {rama: DATOS, pedido: id, estilo, fotos: ids}}); }
+    catch (e) { throw {message: e.code === 403 || e.code === 404 ? "La llave de GitHub no deja pedir el cambio de fondo. Revise que tenga Contents: Read and write." : "GitHub no recibió el pedido. Intente de nuevo."}; }
+    escribir("fondos/" + id, d);
+    app()?.refresh();
+    setTimeout(revisarFondos, 60000);
+    return id;
+  }
+  let revisandoF = false;
+  async function revisarFondos() {
+    const abiertos = pedidos().filter(p => !p.fallo);
+    if (!G.key || revisandoF || !abiertos.length || document.hidden) return;
+    revisandoF = true;
+    try {
+      const head = await ref(DATOS);
+      let nuevos = [];
+      for (const p of abiertos) {
+        let lista = [];
+        try { lista = await gh("GET", "/contents/" + DIR_FONDOS + p.id + "?ref=" + head); } catch (e) { if (e.code !== 404) throw e; }
+        for (const f of Array.isArray(lista) ? lista : []) if (/\.json$/.test(f.name) && !(p.lotes || []).includes(f.name)) nuevos.push({p, f});
+      }
+      if (nuevos.length) {
+        const l = await listarFotos(head); for (const [k, v] of l.fotos) G.fotos.set(k, v);
+        for (const {p, f} of nuevos) {
+          const m = JSON.parse(await gh("GET", "/contents/" + DIR_FONDOS + p.id + "/" + f.name + "?ref=" + head, null, "application/vnd.github.raw"));
+          const mapa = {};
+          for (const [k, v] of Object.entries(m.mapa || {})) if (G.fotos.has(v.w) && G.fotos.has(v.t)) mapa[k] = v;
+          if (Object.keys(mapa).length) await app().aplicarFondo(mapa, m.estilo || p.estilo);
+          const d = coll("fondos")[p.id]; if (!d) continue;
+          d.lotes = [...(d.lotes || []), f.name];
+          for (const [k, v] of Object.entries(mapa)) d.hechos[k] = v.w;
+          for (const [k, v] of Object.entries(m.errores || {})) d.errores[k] = String(v).slice(0, 120);
+        }
+      }
+      const tocados = new Set(nuevos.map(x => x.p.id));
+      for (const p of abiertos) {
+        const d = coll("fondos")[p.id]; if (!d) continue;
+        const listos = Object.keys(d.hechos || {}).length, malos = Object.keys(d.errores || {}).length;
+        if (listos + malos >= d.ids.length) {
+          escribir("fondos/" + p.id, undefined);
+          app().toast(malos ? `Fondo nuevo en ${listos} ${listos === 1 ? "foto" : "fotos"}; ${malos === 1 ? "1 no se pudo cambiar y queda como estaba" : malos + " no se pudieron cambiar y quedan como estaban"}.` : `Listo: ${listos} ${listos === 1 ? "foto tiene" : "fotos tienen"} el fondo nuevo.`);
+        } else {
+          if (Date.now() - d.t > ESPERA_FONDO) { d.fallo = 1; tocados.add(p.id); }
+          if (tocados.has(p.id)) escribir("fondos/" + p.id, d);
+        }
+      }
+    } catch (e) {}
+    revisandoF = false;
+    app()?.refresh();
+  }
+  function fondosEstado() {
+    return pedidos().map(p => ({id: p.id, estilo: p.estilo, total: p.ids.length, listos: Object.keys(p.hechos || {}).length, malos: Object.keys(p.errores || {}).length, t: p.t, fallo: !!p.fallo}));
+  }
+  function fondoPendiente(id) { return pedidos().some(p => !p.fallo && p.ids.includes(id) && !(p.hechos || {})[id] && !(p.errores || {})[id]); }
+  async function fondoReintentar(id) {
+    const d = coll("fondos")[id]; if (!d) return;
+    const faltan = d.ids.filter(x => !(d.hechos || {})[x]);
+    escribir("fondos/" + id, undefined);
+    if (faltan.length) await pedirFondo(faltan, d.estilo);
+  }
+  function fondoDescartar(id) { escribir("fondos/" + id, undefined); app()?.refresh(); }
 
   /* ---------- fotos que llegan desde WhatsApp (compartir) ---------- */
   async function fotosCompartidas() {
@@ -896,7 +986,8 @@ window.GH = (() => {
 
   return {
     url: id => CFG.modo === "crm" ? (LOCAL.get(id) || RAW + DIR_FOTOS + id + ".jpg") : "fotos/" + id + ".jpg",
-    publicar, arrancar, ajustesHTML, acciones, _G: G
+    publicar, arrancar, ajustesHTML, acciones, _G: G,
+    pedirFondo, revisarFondos, fondosEstado, fondoPendiente, fondoReintentar, fondoDescartar
   };
 })();
 </script>
@@ -968,7 +1059,7 @@ const P_COL = {"Por llamar": "var(--e-borrador)", "Mensaje enviado": "var(--e-co
 const FAC = [["tamano", "Tamaño", .25], ["complejidad", "Forma y complejidad", .3], ["acabado", "Acabado", .15], ["veta", "Belleza de la raíz", .2], ["rareza", "Rareza", .1]];
 const DEF = {wa: "", ig: "r_raices_cr", sinpe: "", com: 30, tc: 505, url: "", mostrarVendidas: true,
   bandas: {mini: [40000, 70000], clasica: [100000, 150000], maestra: [200000, 300000], coleccion: [350000, 600000]},
-  tarifa: 5000, autoPub: true, autoIA: true, pubDirecto: true, mejorar: true};
+  tarifa: 5000, autoPub: true, autoIA: true, pubDirecto: true, mejorar: true, fondo: ""};
 const PUBKEYS = ["wa", "ig", "com", "tc", "url", "mostrarVendidas", "bandas"];
 
 const ST = {snap: {}, admin: false, db: null, assets: null, sample: null, art: null,
@@ -1493,7 +1584,7 @@ function edRender() {
    <div class="gal">
     <figure class="gmain" style="margin:0"><div class="in">${f ? `<img id="ed-img" src="${blob(f.w)}" alt="Foto ${DR.sel + 1} de la pieza" style="${DR.adj ? adjCss(DR.adj) : ""}">` : `<span class="mut">Sin fotos</span>`}</div></figure>
     <div class="gth">${(p.fotos || []).map((x, i) => `<button type="button" data-a="edSel" data-i="${i}" aria-pressed="${i === DR.sel}" aria-label="Foto ${i + 1}"><img src="${blob(x.hd ? x.t : x.w)}" alt=""></button>`).join("")}<label title="Agregar fotos">+<input type="file" accept="image/*" multiple class="sr" data-c="edAdd"></label></div>
-    ${f ? `<div class="row">${i0(DR.sel) ? "" : `<button class="btn sm" type="button" data-a="edMain">Hacerla principal</button>`}<button class="btn sm" type="button" data-a="edRot">${ic("rotate")}Girar</button>${f.m ? `<span class="hdok" title="Foto en 4K mejorada">${ic("hd")}4K</span>` : `<button class="btn sm" type="button" data-a="edHD">${ic("hd")}Mejorar a 4K</button>`}<button class="btn sm" type="button" data-a="edAdj">Ajustar luz</button><a class="btn sm" href="${blob(f.o)}" target="_blank" rel="noopener">Original</a><button class="btn sm" type="button" data-a="edMove">Mover</button><button class="btn sm" type="button" data-a="edDelF">${ic("trash")}</button></div>` : ""}
+    ${f ? `<div class="row">${i0(DR.sel) ? "" : `<button class="btn sm" type="button" data-a="edMain">Hacerla principal</button>`}<button class="btn sm" type="button" data-a="edRot">${ic("rotate")}Girar</button>${f.m ? `<span class="hdok" title="Foto en 4K mejorada">${ic("hd")}4K</span>` : `<button class="btn sm" type="button" data-a="edHD">${ic("hd")}Mejorar a 4K</button>`}<button class="btn sm" type="button" data-a="edAdj">Ajustar luz</button><a class="btn sm" href="${blob(f.orig?.w || f.o)}" target="_blank" rel="noopener">Original</a><button class="btn sm" type="button" data-a="edMove">Mover</button>${window.GH ? `<select class="inp sm fsel" data-c="edFondo" aria-label="Fondo de las fotos de esta pieza"><option value="">${(p.fotos || []).some(x => x.fondo) ? "Cambiar fondo…" : "Quitar fondo…"}</option>${Object.entries(FONDOS).map(([k, [t]]) => `<option value="${k}">Fondo ${t.toLowerCase()} (todas)</option>`).join("")}${(p.fotos || []).some(x => x.orig) ? `<option value="orig">Volver a las fotos originales</option>` : ""}</select>` : ""}<button class="btn sm" type="button" data-a="edDelF">${ic("trash")}</button></div>` : ""}
     ${DR.adj ? `<div class="adj">${[["b", "Brillo", .6, 1.6], ["c", "Contraste", .6, 1.6], ["s", "Color", 0, 2], ["k", "Calidez", -.3, .3]].map(([k, l, a, b]) => `<label>${l}<input type="range" min="${a}" max="${b}" step=".02" value="${DR.adj[k] ?? (k === "k" ? 0 : 1)}" data-i="adj" data-k="${k}"><output>${(+(DR.adj[k] ?? (k === "k" ? 0 : 1))).toFixed(2)}</output></label>`).join("")}<div class="row"><button class="btn sm" type="button" data-a="adjAuto">Mejora automática</button><button class="btn sm" type="button" data-a="adjReset">Original</button><button class="btn sm pri" type="button" data-a="adjOk">Aplicar a la foto</button></div><small class="mut">El archivo original se conserva sin tocar.</small></div>` : ""}
     ${p.fotoTip ? `<p class="mut" style="font-size:14px">Consejo de foto: ${esc(p.fotoTip)}</p>` : ""}
    </div>
@@ -1715,10 +1806,55 @@ async function mejorarTodas() {
 
 /* ---------- crear piezas e IA ---------- */
 /* tamaño de la foto original: aviso si llegó pequeña (por ejemplo, reenviada por WhatsApp) */
+/* fondo de estudio (solo en GitHub: lo pone GitHub Actions) */
+const FONDOS = {crema: ["Crema", "Claro y cálido, como papel fino."], blanco: ["Blanco estudio", "Limpio, como tienda en línea."], salvia: ["Verde salvia", "Verde suave y elegante."], bosque: ["Verde bosque", "Oscuro y fino: la madera resalta."]};
+const FONDO_CSS = {crema: "radial-gradient(circle at 50% 45%,#faf6ef,#e4d8c6)", blanco: "radial-gradient(circle at 50% 45%,#fff,#eaeae7)", salvia: "radial-gradient(circle at 50% 45%,#d0d8c6,#96a389)", bosque: "radial-gradient(circle at 50% 45%,#425647,#19231d)"};
+function fondoCardHTML() {
+  if (!window.GH) return "";
+  const v = FONDOS[ST.S.fondo] ? ST.S.fondo : "";
+  return `<section class="card fondos-card" style="margin-bottom:16px"><h2>Fondo de las fotos</h2><p class="mut" style="font-size:14.5px;margin:-4px 0 12px">Se le quita el fondo a cada foto y se pone uno de estudio, con la pieza centrada y una sombra suave. Lo hace GitHub gratis: unos minutos después de subirlas, las fotos se cambian solas.</p><div class="fsw" role="radiogroup" aria-label="Fondo de las fotos"><label class="fs"><input type="radio" name="fondo" value="" data-c="fondo" ${v ? "" : "checked"}><span class="sw sw0">Sin cambiar</span><small>Queda como la tomó.</small></label>${Object.entries(FONDOS).map(([k, [t, d]]) => `<label class="fs"><input type="radio" name="fondo" value="${k}" data-c="fondo" ${v === k ? "checked" : ""}><span class="sw" style="background:${FONDO_CSS[k]}"></span><b>${t}</b><small>${d}</small></label>`).join("")}</div><div id="fondos-st"></div></section>`;
+}
+function fondosStHTML() {
+  if (!window.GH) return "";
+  const L = GH.fondosEstado();
+  return L.length ? `<div class="fprog">${L.map(x => x.fallo ? `<div class="fpi err"><span>GitHub no terminó ${x.total - x.listos} de ${x.total} fotos (fondo ${esc(FONDOS[x.estilo]?.[0] || x.estilo)}).</span><span class="row"><button class="btn sm" type="button" data-a="fondoRe" data-id="${esc(x.id)}">Reintentar</button><button class="btn sm ghost" type="button" data-a="fondoX" data-id="${esc(x.id)}">Dejarlas así</button></span></div>` : `<div class="fpi"><span class="spin" aria-hidden="true"></span><span><b>Poniendo el fondo ${esc(FONDOS[x.estilo]?.[0] || x.estilo)}:</b> ${x.listos} de ${x.total} ${x.total === 1 ? "foto lista" : "fotos listas"}${x.listos ? "" : ` · ${Math.max(1, Math.round(1.5 + x.total / 25))} a ${Math.round(4 + x.total / 8)} minutos`}</span></div>`).join("")}</div>` : "";
+}
+async function pedirFondoDe(ids, estilo) {
+  if (!window.GH || !FONDOS[estilo] || !ids.length) return;
+  try { await GH.pedirFondo(ids, estilo); toast(`GitHub está poniendo el fondo ${FONDOS[estilo][0]} a ${ids.length} ${ids.length === 1 ? "foto" : "fotos"}. En unos minutos se cambian solas.`); }
+  catch (e) { toast(e?.message || "No se pudo pedir el cambio de fondo."); }
+  refresh();
+}
+/* llega el resultado de GitHub: cada foto vieja se cambia por la del fondo nuevo (la original se guarda en f.orig) */
+async function aplicarFondo(mapa, estilo) {
+  const borrar = [];
+  const cambia = f => {
+    const k = mapa[f.w] ? f.w : f.orig && mapa[f.orig.w] ? f.orig.w : null;
+    if (!k) return null;
+    const r = mapa[k], orig = f.orig || {w: f.w, t: f.t, a: f.a, src: f.src};
+    if (f.w !== orig.w && f.w !== r.w) borrar.push(f.w, f.t);
+    return {...f, o: r.w, w: r.w, t: r.t, a: r.a || f.a, hd: 1, fondo: estilo, orig};
+  };
+  let n = 0;
+  for (const p0 of [...ST.P.values()]) {
+    let k = 0;
+    const fotos = (p0.fotos || []).map(f => { const nf = cambia(f); if (nf) { k++; return nf; } return f; });
+    if (!k) continue;
+    n += k;
+    const p = clone(p0); p.fotos = fotos;
+    await savePieza(p, `Fondo ${(FONDOS[estilo]?.[0] || estilo).toLowerCase()} en ${k} ${k === 1 ? "foto" : "fotos"}`);
+    if (DR.kind === "pieza" && DR.id === p.id && DR.ed) { DR.ed.fotos = (DR.ed.fotos || []).map(f => cambia(f) || f); edRender(); }
+  }
+  for (const b of [...ST.B.values()]) { const nf = cambia(b); if (nf) { n++; ST.B.set(b.id, nf); await put("bandeja/" + b.id, nf); } }
+  if (ST.assets) for (const id of new Set(borrar)) ST.assets.delete(id).catch(() => {});
+  refresh();
+  return n;
+}
 function calidadTxt(p) {
-  const s = (p.fotos || [])[0]?.src; if (!s) return "";
+  const s = (p.fotos || [])[0]?.orig?.src || (p.fotos || [])[0]?.src; if (!s) return "";
   const m = Math.max(s[0], s[1]);
-  return m >= 2400 ? ` · <span class="okq">✓ calidad completa (${s[0]}×${s[1]})</span>` : ` · <span class="malq">foto pequeña (${s[0]}×${s[1]}): súbala desde la galería original para más nitidez</span>`;
+  const fo = window.GH && (p.fotos || []).some(f => GH.fondoPendiente(f.orig?.w || f.w)) ? ` · <span class="fpend">poniendo el fondo…</span>` : (p.fotos || [])[0]?.fondo ? ` · <span class="okq">fondo ${esc((FONDOS[p.fotos[0].fondo]?.[0] || "").toLowerCase())}</span>` : "";
+  return (m >= 2400 ? ` · <span class="okq">✓ calidad completa (${s[0]}×${s[1]})</span>` : ` · <span class="malq">foto pequeña (${s[0]}×${s[1]}): súbala desde la galería original para más nitidez</span>`) + fo;
 }
 /* nombres de la Zona de Los Santos para piezas nuevas cuando no hay IA (gratis, sin conexión) */
 const NOMBRES = ["Raíz de Tarrazú", "Brazo de Dota", "Sendero del cafetal", "Neblina de San Marcos", "Guardián de la montaña", "Abrazo de León Cortés", "Rama de Santa María", "Cosecha de diciembre", "Tronco de San Pablo", "Camino de Frailes", "Raíz de Copey", "Vuelta de la quebrada", "Raíz de la ladera", "Mirador de Dota", "Raíz del beneficio", "Brazo de la neblina", "Sombra de cafetal", "Raíz de altura", "Raíz del cafetal viejo", "Tronco de la finca", "Raíz de Jardín", "Brazo de San Lorenzo", "Camino de Llano Bonito", "Cosecha de enero", "Raíz de la madrugada", "Brazo del recolector", "Sendero de Los Santos", "Raíz del primer café", "Tronco de la cuesta", "Rama del amanecer", "Raíz del río Pirrís", "Abrazo del cafetal", "Guardián de Tarrazú", "Raíz de la cosecha", "Brazo de Santa Cruz"];
@@ -1806,6 +1942,7 @@ V.subir = {
   shell: () => `<header class="vh"><div><h1>Subir fotos</h1><p>${window.GH ? "" : "El original se guarda intacto. "}Cada foto se convierte a 4K (3840 px) con más nitidez, luz y color. Cada pieza recibe nombre, categoría y precio.</p></div></header>
   ${ST.assets ? `<label class="drop" id="drop"><input type="file" accept="image/*" multiple class="sr" data-c="files">${ic("upload")}<h2><span class="solo-pc">Arrastre aquí las fotos de las piezas</span><span class="solo-cel">Escoger fotos de la galería</span></h2><p class="mut">Toque para escogerlas${matchMedia("(pointer:coarse)").matches ? "" : " o arrástrelas aquí"}. Puede subir muchas a la vez.</p></label><label class="btn dark cam solo-cel"><input type="file" accept="image/*" capture="environment" class="sr" data-c="files">${ic("upload")}Tomar foto con la cámara</label>
   <details class="card calidad"><summary><b>Para que queden en la mejor calidad</b></summary><ul><li><b>Suba las fotos originales de la galería del teléfono</b> (la app Fotos), no las que llegan por WhatsApp: WhatsApp las achica a la mitad o menos.</li><li>Si alguien le manda fotos por WhatsApp, pídale que las envíe como <b>Documento</b> (📎 → Documento): así llegan completas.</li><li>Luz natural de día, sin flash; el teléfono quieto; sin zoom digital (acérquese en vez de hacer zoom).</li><li>Fondo liso y la pieza completa en la foto, con un poco de espacio alrededor.</li><li>Cada foto muestra su tamaño original: <b>✓ calidad completa</b> o un aviso si llegó pequeña.</li></ul></details>` : `<div class="empty">Esta vista no puede subir fotos. Ábrala como dueña o editora del artifact.</div>`}
+  ${ST.assets ? fondoCardHTML() : ""}
   <section class="card" style="margin-bottom:16px"><h2>Recién subidas: confirme la categoría</h2><p class="mut" style="font-size:14px;margin:-4px 0 10px">${ST.sample && ST.imgOK ? "La IA propone una; toque otra si no le parece." : "Cada pieza recibe un nombre de la Zona de Los Santos; cámbielo aquí mismo si quiere. Toque su categoría: con eso queda lista y pasa al catálogo."} El precio se ajusta solo a la categoría hasta que usted escriba uno.</p><div id="rec"></div></section>
   <section class="card" style="margin-bottom:16px"><h2>Subidas</h2><div class="q" id="up-q"></div></section>
   <div class="g2" style="margin:0 0 16px"><section class="card"><h2>Cómo agrupar las fotos</h2><div class="opts" role="radiogroup">${[["una", "Una pieza por foto", "Cada foto es una pieza distinta."], ["auto", "Por la hora de la foto", "Las fotos tomadas seguidas (menos de 2 minutos entre una y otra) se juntan en la misma pieza."], ["grupo", "Todas son de la misma pieza", "Esta subida completa es una sola pieza con varias fotos."], ["bandeja", "Dejarlas en la bandeja", "Decido después qué fotos van juntas."]].map(([k, t, s]) => `<label class="opt"><input type="radio" name="upm" value="${k}" data-c="upm" ${ST.upMode === k ? "checked" : ""}><span>${t}<small>${s}</small></span></label>`).join("")}</div></section>
@@ -1819,6 +1956,7 @@ V.subir = {
     d.addEventListener("drop", e => { e.preventDefault(); d.classList.remove("over"); subirArchivos(e.dataTransfer.files); });
   },
   list() {
+    const fst = $("#fondos-st"); if (fst) fst.innerHTML = fondosStHTML();
     const R = ST.recientes.map(id => ST.P.get(id)).filter(Boolean);
     if (!$("#rec")?.contains(document.activeElement)) $("#rec").innerHTML = R.length ? R.map(p => `<div class="recr"><button type="button" class="rth" data-a="abrirP" data-id="${esc(p.id)}" aria-label="Abrir N.° ${fmtN(p.n)}">${thumbOf(p) ? `<img src="${blob(thumbOf(p))}" alt="">` : ""}</button><div class="rtx">${!p.nombre && (ST.iaCur === p.id || ST.iaQ.includes(p.id)) ? `<b>N.° ${fmtN(p.n)} · ${ST.iaCur === p.id ? "Analizando…" : "En cola de la IA…"}</b>` : `<label class="rnom"><b>N.° ${fmtN(p.n)}</b><input class="inp" data-c="recNom" data-id="${esc(p.id)}" value="${esc(p.nombre || "")}" placeholder="Nombre de la pieza" aria-label="Nombre de la pieza N.° ${fmtN(p.n)}" maxlength="80"></label>`}<small>${crc(p.precio)}${p.precioAuto ? " · automático" : ""} · ${esc(ESTADOS[p.estado]?.l || "")}${calidadTxt(p)}</small></div><div class="seg cat sm" role="group" aria-label="Categoría de N.° ${fmtN(p.n)}">${Object.keys(LINEAS).map(k => `<button type="button" data-a="setLin" data-id="${esc(p.id)}" data-l="${k}" aria-pressed="${p.linea === k}">${LCORTA[k]}</button>`).join("")}</div></div>`).join("") : `<p class="mut">Cuando suba fotos, las piezas nuevas aparecen aquí para confirmar su categoría.</p>`;
     $("#up-q").innerHTML = ST.upq.length ? ST.upq.slice(0, 60).map(it => `<div class="qi" id="q-${it.k}"><img class="thumb" src="${it.url}" alt=""><div><b>${esc(it.name)}</b><div class="pb"><i style="width:${Math.round(it.prog * 100)}%"></i></div></div><span class="${it.err ? "" : "mut"}" style="${it.err ? "color:var(--cer)" : ""}">${esc(it.st)}</span></div>`).join("") : `<p class="mut">Todavía no ha subido fotos en esta sesión.</p>`;
@@ -1857,7 +1995,7 @@ async function subirArchivos(files) {
     else grupos = ok.map(f => [f]);
     for (const g of grupos) await crearPieza(g);
     toast(`${grupos.length} ${grupos.length === 1 ? "pieza creada" : "piezas creadas"} con ${ok.length} ${ok.length === 1 ? "foto" : "fotos"}.`);
-  } finally { ST.up--; refresh(); }
+  } finally { ST.up--; refresh(); if (ok.length && window.GH && FONDOS[ST.S.fondo]) await pedirFondoDe(ok.map(f => f.w), ST.S.fondo); }
 }
 
 /* ---------- clientes: locales (Casas Raíces) y compradores ---------- */
@@ -2155,7 +2293,9 @@ const A = {
   adjAuto: () => { DR.adj = {...DR.adj, b: 1.06, c: 1.1, s: 1.12, k: .04}; edRender(); },
   adjReset: () => { DR.adj = {b: 1, c: 1, s: 1, k: 0, r: DR.adj?.r || 0}; edRender(); },
   adjOk: async b => { b.disabled = true; b.textContent = "Aplicando…"; ST.up++; try { const f0 = DR.ed.fotos[DR.sel]; DR.ed.fotos[DR.sel] = await rehacerFoto(f0, DR.adj); DR.borrar = [...(DR.borrar || []), f0.w, f0.t]; DR.adj = null; DR.dirty = true; } catch (e) { toast(e.message || "No se pudo ajustar."); } ST.up--; edRender(); },
-  edDelF: async () => { if (!(await ask("¿Quitar esta foto?", "Se quita de la pieza al guardar. El archivo se borra para liberar espacio.", "Quitar", "Cancelar"))) return; const f = DR.ed.fotos.splice(DR.sel, 1)[0]; DR.sel = 0; DR.dirty = true; DR.borrar = [...(DR.borrar || []), f.o, f.w, f.t]; edRender(); },
+  fondoRe: async b => { await GH.fondoReintentar(b.dataset.id); refresh(); },
+  fondoX: b => { GH.fondoDescartar(b.dataset.id); },
+  edDelF: async () => { if (!(await ask("¿Quitar esta foto?", "Se quita de la pieza al guardar. El archivo se borra para liberar espacio.", "Quitar", "Cancelar"))) return; const f = DR.ed.fotos.splice(DR.sel, 1)[0]; DR.sel = 0; DR.dirty = true; DR.borrar = [...(DR.borrar || []), f.o, f.w, f.t, ...(f.orig ? [f.orig.w, f.orig.t] : [])]; edRender(); },
   edMove: async () => { const ops = [...ST.P.values()].filter(x => x.id !== DR.ed.id).sort((a, b) => a.n - b.n).map(x => [x.id, "N.° " + fmtN(x.n) + " · " + (x.nombre || "Sin nombre")]); ops.unshift(["__nueva", "Una pieza nueva"]); const to = await ask("Mover la foto a otra pieza", "", "Mover", "Cancelar", {label: "Pieza", options: ops}); if (!to) return; const f = DR.ed.fotos.splice(DR.sel, 1)[0]; DR.sel = 0; await edGuardar(); if (to === "__nueva") await crearPieza([f]); else { const q = clone(ST.P.get(to)); q.fotos = [...(q.fotos || []), f]; await savePieza(q, "Se agregó una foto movida desde la N.° " + fmtN(DR.ed.n)); } toast("Foto movida."); },
   edIA: async b => { const st = $("#ed-ia-st"); b.disabled = true; st.textContent = "Mirando las fotos… (puede tardar unos segundos)"; try { const r = await pedirIA(DR.ed); aplicarIA(DR.ed, r, true); DR.dirty = true; edRender(); toast("Listo. Revise los cambios y guarde."); } catch (e) { st.textContent = e?.code === "not_granted" ? "La IA no tiene permiso en esta vista." : e?.code === "rate_limited" ? "Límite de uso de la IA. Intente más tarde." : "No se pudo analizar (" + (e?.code || "error") + ")."; b.disabled = false; } },
   edDel: async () => { if (!(await ask("¿Borrar la pieza N.° " + fmtN(DR.ed.n) + "?", "Se borra del inventario y del catálogo con sus fotos. No se puede deshacer.", "Borrar", "Cancelar"))) return; const p = ST.P.get(DR.ed.id); ST.P.delete(DR.ed.id); await del("piezas/" + DR.ed.id); if (p) { await syncPub({...p, estado: "borrador"}); if (ST.assets) for (const f of p.fotos || []) for (const id of [f.o, f.w, f.t]) ST.assets.delete(id).catch(() => {}); } cerrarDrawer(true); toast("Pieza borrada."); },
@@ -2234,6 +2374,17 @@ const C = {
   edAdd: async t => { const files = [...t.files]; if (!files.length) return; ST.up++; toast("Subiendo " + files.length + " fotos…"); for (const f of files) { try { DR.ed.fotos = [...(DR.ed.fotos || []), await procesarArchivo(f, () => {})]; DR.dirty = true; } catch (e) { toast(e.message || "No se pudo subir una foto."); } } ST.up--; edRender(); },
   files: t => { subirArchivos(t.files); t.value = ""; },
   upm: t => { ST.upMode = t.value; },
+  fondo: async t => { ST.S.fondo = t.value; await saveAjustes(); if (t.value) toast("Las próximas fotos que suba llevan el fondo " + FONDOS[t.value][0] + "."); },
+  edFondo: async t => {
+    const v = t.value; t.value = "";
+    const fotos = DR.ed?.fotos || []; if (!v || !fotos.length) return;
+    if (v === "orig") {
+      DR.borrar = [...(DR.borrar || []), ...fotos.filter(f => f.orig).flatMap(f => [f.w, f.t])];
+      DR.ed.fotos = fotos.map(f => { if (!f.orig) return f; const {orig, fondo, ...r} = f; return {...r, o: orig.w, w: orig.w, t: orig.t, a: orig.a || r.a}; });
+      DR.dirty = true; edRender(); toast("Volvieron las fotos originales. Guarde para aplicarlo."); return;
+    }
+    await pedirFondoDe(fotos.map(f => f.orig?.w || f.w), v);
+  },
   aj: async t => { ST.S[t.dataset.k] = t.checked; await saveAjustes(); },
   pzl: t => { ST.pf.l = t.value; V.piezas.list(); },
   pzo: t => { ST.pf.o = t.value; V.piezas.list(); },
@@ -2257,7 +2408,7 @@ document.addEventListener("keydown", e => {
 addEventListener("hashchange", () => { if (ST.view === "pub" && $("#lb")?.open) $("#lb").close(); route(); });
 let fueAdmin = false; try { fueAdmin = sessionStorage.getItem("raices-adm") === "1"; } catch (e) {}
 if (fueAdmin) $("#app-root").innerHTML = `<p class="loading">Abriendo el CRM de Raíces…</p>`; else renderPublic();
-if (window.GH) { Object.assign(A, GH.acciones || {}); GH.app = {ST, renderPublic, arrancarAdmin, subirArchivos, toast, ask, refresh, route, esc, copiar}; }
+if (window.GH) { Object.assign(A, GH.acciones || {}); GH.app = {ST, renderPublic, arrancarAdmin, subirArchivos, toast, ask, refresh, route, esc, copiar, aplicarFondo}; }
 (async () => {
   if (window.GH) { GH.arrancar(); return; }
   if (!window.claude || !window.claude.use) { if (fueAdmin) renderPublic(); return; }
