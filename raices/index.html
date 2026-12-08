@@ -424,6 +424,37 @@ dialog.lb::backdrop{background:rgba(12,7,4,.9)}
 .fpend{color:var(--miel);font-weight:600}
 .inp.sm.fsel{width:auto;min-height:0;padding:6px 10px;font-size:14px}
 
+/* vender: historias y tarjetas */
+.share .vender{margin-top:14px;padding-top:14px;border-top:1px solid var(--lin)}
+.share .vender h3{font-size:20px;margin-bottom:8px}
+dialog.hs-dlg{width:min(760px,96vw)}
+.hs-prev{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}
+.hs-prev a{flex:none}
+.hs-prev img{height:min(52vh,420px);aspect-ratio:9/16;border-radius:12px;display:block;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+dialog.tj-dlg{width:min(860px,96vw)}
+.tj-prev{max-height:56vh;overflow:auto;background:#fff;border-radius:10px;border:1px solid var(--lin);padding:8px}
+.tj-hoja{display:grid;grid-template-columns:1fr 1fr;background:#fff;color:#1d120c}
+.tj{box-sizing:border-box;min-height:68mm;border:.3mm dashed #b9aa98;padding:5mm;display:grid;grid-template-columns:31mm 1fr;gap:4.5mm;align-items:center;break-inside:avoid;page-break-inside:avoid;font-family:Archivo,system-ui,sans-serif}
+.tj-qr{display:grid;gap:2mm;text-align:center}
+.tj-qr svg{width:31mm;height:31mm;display:block}
+.tj-qr small{font-size:7.5pt;line-height:1.25;color:#4a3a2c;font-weight:600}
+.tj-qr small i{font-weight:500}
+.tj-tx{display:grid;gap:1.3mm}
+.tj-logo{font-family:"Cormorant Garamond",Georgia,serif;font-weight:600;letter-spacing:.32em;font-size:10pt;color:#8f5a26}
+.tj-n{font-size:7.5pt;font-weight:700;color:#8f5a26;letter-spacing:.06em}
+.tj-nom{font-family:"Cormorant Garamond",Georgia,serif;font-weight:700;font-size:15pt;line-height:1.05}
+.tj-pr{font-family:"Cormorant Garamond",Georgia,serif;font-weight:700;font-size:19pt;line-height:1.1}
+.tj-pr span{font-family:Archivo,system-ui,sans-serif;font-size:8pt;font-weight:500;color:#6b5a4c}
+.tj p{font-size:7.6pt;line-height:1.3;margin:0;color:#3b2d22}
+.tj-ct{font-size:8pt;font-weight:700;margin-top:1mm}
+#tj-hojas{display:none}
+@media print{
+  @page{size:A4;margin:9mm}
+  html:has(body.imprimiendo),body.imprimiendo{background:#fff!important}
+  body.imprimiendo>*:not(#tj-hojas){display:none!important}
+  body.imprimiendo>#tj-hojas{display:block!important}
+}
+
 .gh-login{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg)}
 .gh-login .card{width:min(460px,100%)}
 .gh-logo{font-family:var(--ser, "Cormorant Garamond", serif);font-size:38px;letter-spacing:.14em;margin-bottom:6px}
@@ -1541,6 +1572,7 @@ function shareHTML() {
   return `<section class="card share"><div class="row" style="justify-content:space-between"><h2>Compartir el catálogo</h2><a class="btn sm" href="#catalogo">${ic("eye")}Verlo como cliente</a></div>
   <div class="lk"><input class="inp" readonly value="${esc(x.u)}" aria-label="Enlace del catálogo" data-a="selAll"><button class="btn pri" type="button" data-a="copiar" data-t="${esc(x.u)}">${ic("copy")}Copiar enlace</button></div>
   <div class="row"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(x.cli)}" target="_blank" rel="noopener">${ic("chat")}WhatsApp</a><button class="btn" type="button" data-a="share">${ic("share")}Compartir…</button><button class="btn" type="button" data-a="copiar" data-t="${esc(x.bio)}">${ic("copy")}Texto para Instagram</button><button class="btn" type="button" data-a="copiar" data-t="${esc(x.loc)}">${ic("copy")}Mensaje para locales</button><button class="btn" type="button" data-a="copiar" data-t="${esc(x.en)}">${ic("copy")}En inglés</button></div>
+  <div class="vender"><h3>Para vender hoy</h3><div class="row"><button class="btn pri" type="button" data-a="historiasTodas">${ic("share")}Imágenes para historias</button>${window.GH ? `<button class="btn" type="button" data-a="tarjetasQR">Tarjetas con QR para imprimir</button>` : ""}</div><p class="mut" style="font-size:13.5px">Una imagen vertical por pieza, con foto, nombre, precio y su WhatsApp: lista para la Historia de Instagram y el Estado de WhatsApp.${window.GH ? " Las tarjetas van al lado de cada pieza en los locales: el cliente escanea y le escribe." : ""}</p></div>
   <p class="mut" style="font-size:13.5px">${window.GH ? "Este enlace es público: lo puede mandar a todas las personas que quiera. Cada pieza y cada propuesta tienen además su propio enlace." : "Para que cualquier persona lo abra, el artifact tiene que estar compartido «con cualquiera que tenga el enlace» desde el menú Compartir de claude.ai. Cada pieza y cada propuesta tienen además su propio enlace."}</p></section>`;
 }
 /* visitas: resumen por pieza */
@@ -1640,7 +1672,7 @@ function edRender() {
     ${p.ideal || (p.tags || []).length ? `<p class="mut" style="font-size:14.5px">${p.ideal ? "Ideal para: " + esc(p.ideal) : ""}${(p.tags || []).length ? "<br>Etiquetas: " + esc(p.tags.join(", ")) : ""}</p>` : ""}
     <label class="fld"><span>Notas internas</span><textarea class="inp" data-i="ed" data-k="notas" placeholder="Solo se ven aquí.">${esc(p.notas || "")}</textarea></label>
     <section class="sect"><h3>Historial</h3><div class="log">${(p.log || []).slice().reverse().map(x => `<div><time>${fechaT(x.t)}</time><span>${esc(x.x)}</span></div>`).join("") || `<p class="mut">Sin movimientos.</p>`}</div></section>
-    <div class="row" style="justify-content:space-between"><a class="btn sm" href="#pieza-${p.n}" data-a="cerrarYver">${ic("eye")}Ver en el catálogo</a><button class="btn sm" type="button" data-a="copiarLinkP">${ic("link")}Copiar enlace</button><button class="btn sm" type="button" data-a="edDel" style="color:var(--cer)">${ic("trash")}Borrar pieza</button></div>
+    <div class="row" style="justify-content:space-between"><a class="btn sm" href="#pieza-${p.n}" data-a="cerrarYver">${ic("eye")}Ver en el catálogo</a><button class="btn sm" type="button" data-a="copiarLinkP">${ic("link")}Copiar enlace</button><button class="btn sm" type="button" data-a="historia">${ic("share")}Imagen para historia</button><button class="btn sm" type="button" data-a="edDel" style="color:var(--cer)">${ic("trash")}Borrar pieza</button></div>
    </div>
   </div>`);
   marcarDirty();
@@ -2028,6 +2060,95 @@ async function subirArchivos(files) {
   } finally { ST.up--; refresh(); if (ok.length && window.GH && FONDOS[ST.S.fondo]) await pedirFondoDe(ok.map(f => f.w), ST.S.fondo); }
 }
 
+/* ---------- vender sin gastar: tarjetas con QR e imágenes para historias ---------- */
+const piezasVenta = () => [...ST.P.values()].filter(p => pubDe(p) && p.estado !== "vendida" && (p.fotos || []).length).sort((a, b) => a.n - b.n);
+async function asegurarWA() {
+  if (digits(ST.S.wa).length >= 8) return true;
+  const v = await ask("Su número de WhatsApp", "Así los clientes le escriben directo desde el catálogo, las tarjetas y las imágenes. Sin número, los botones abren el chat de Instagram.", "Guardar", "Ahora no", {label: "WhatsApp de Raíces", type: "tel"});
+  if (!v || digits(v).length < 8) return false;
+  ST.S.wa = v.trim(); await saveAjustes();
+  try { await publicar(); } catch (e) {}
+  return true;
+}
+const waTxt = () => { const d = digits(ST.S.wa); return d.length >= 8 ? (d.length === 8 ? d.slice(0, 4) + " " + d.slice(4) : "+" + d) : ""; };
+async function cargarQRlib() {
+  if (window.qrcode) return;
+  await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "qr.js"; s.onload = res; s.onerror = () => rej(new Error("No se pudo cargar el generador de códigos QR.")); document.head.append(s); });
+}
+const qrSVG = u => { const q = qrcode(0, "M"); q.addData(u); q.make(); return q.createSvgTag({cellSize: 4, margin: 0, scalable: true}); };
+async function tarjetasQR() {
+  if (!linkBase()) { toast("Agregue el enlace público en Ajustes."); return; }
+  await asegurarWA();
+  const L = piezasVenta(); if (!L.length) { toast("No hay piezas publicadas para hacer tarjetas."); return; }
+  try { await cargarQRlib(); } catch (e) { toast(e.message); return; }
+  const wa = waTxt();
+  const tarjeta = p => `<div class="tj"><div class="tj-qr">${qrSVG(linkPieza(p))}<small>Escanee y pídala<br><i>Scan to buy</i></small></div><div class="tj-tx"><div class="tj-logo">RAÍCES</div><div class="tj-n">N.° ${fmtN(p.n)}</div><div class="tj-nom">${esc(p.nombre || "Pieza única")}</div><div class="tj-pr">${p.precio ? crc(p.precio) + ` <span>≈ ${usd(p.precio)}</span>` : "Consulte el precio"}</div><p>Pieza única, tallada a mano en una raíz real de cafeto. Zona de Los Santos, Costa Rica.</p><p><i>One of a kind, hand-carved from a real coffee root.</i></p><div class="tj-ct">${wa ? "WhatsApp " + esc(wa) + " · " : ""}@${esc(ST.S.ig || "r_raices_cr")}</div></div></div>`;
+  const general = `<div class="tj"><div class="tj-qr">${qrSVG(linkBase())}<small>Vea todas las piezas<br><i>See all pieces</i></small></div><div class="tj-tx"><div class="tj-logo">RAÍCES</div><div class="tj-nom">Chorreadores tallados en raíces de café</div><p>Cada pieza es única: una raíz de cafeto de la Zona de Los Santos que dio café por años y ahora sirve el suyo.</p><p><i>Hand-carved pour-over stands from real coffee roots. Each one is unique.</i></p><div class="tj-ct">${wa ? "WhatsApp " + esc(wa) + " · " : ""}@${esc(ST.S.ig || "r_raices_cr")}</div></div></div>`;
+  let d = $("#tj-dlg"); if (!d) { d = document.createElement("dialog"); d.id = "tj-dlg"; d.className = "ask tj-dlg"; document.body.append(d); }
+  d.innerHTML = `<form method="dialog"><h2>Tarjetas con código QR</h2><p class="mut" style="font-size:14.5px">${L.length} ${L.length === 1 ? "tarjeta" : "tarjetas"} de piezas y una del catálogo, 8 por hoja. Póngalas al lado de cada pieza: el cliente escanea con la cámara, ve la pieza y le escribe por WhatsApp. Imprimir una hoja en una fotocopiadora cuesta unos pocos cientos de colones; también puede pedírselo al local.</p><div class="tj-prev" id="tj"><div class="tj-hoja">${L.map(tarjeta).join("")}${general}</div></div><div class="row"><button type="button" class="btn pri" id="tj-print">Imprimir o guardar PDF</button><button class="btn" value="no">Cerrar</button></div><p class="mut" style="font-size:13px">En el iPhone: Imprimir → toque Compartir arriba → mándese el PDF por WhatsApp para llevarlo a imprimir.</p></form>`;
+  $("#tj-print", d).onclick = () => {
+    let pr = $("#tj-hojas"); if (!pr) { pr = document.createElement("div"); pr.id = "tj-hojas"; document.body.append(pr); }
+    pr.replaceChildren($(".tj-hoja", d).cloneNode(true)); d.close();
+    document.body.classList.add("imprimiendo"); setTimeout(() => window.print(), 150);
+  };
+  addEventListener("afterprint", () => { document.body.classList.remove("imprimiendo"); $("#tj-hojas")?.remove(); }, {once: true});
+  d.showModal();
+}
+function partirLineas(x, t, ancho, max) {
+  const pal = String(t).split(/\s+/), L = []; let l = "";
+  for (const w of pal) { const p = l ? l + " " + w : w; if (x.measureText(p).width > ancho && l) { L.push(l); l = w; } else l = p; }
+  if (l) L.push(l);
+  if (L.length > max) { L.length = max; L[max - 1] = L[max - 1].replace(/\s*\S*$/, "") + "…"; }
+  return L;
+}
+function redondo(x, X, Y, W, H, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r); x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath(); }
+async function imagenHistoria(p) {
+  const f = (p.fotos || [])[0]; if (!f) throw new Error("La pieza no tiene fotos.");
+  const b = await getBlob(f.w) || await getBlob(f.t); if (!b) throw new Error("No se pudo abrir la foto.");
+  const img = await leerImagen(b);
+  try { await Promise.all([document.fonts.load('600 70px "Cormorant Garamond"'), document.fonts.load('700 100px "Cormorant Garamond"'), document.fonts.load('600 34px Archivo')]); } catch (e) {}
+  const W = 1080, H = 1920, c = lienzo(W, H), x = c.getContext("2d"), SER = '"Cormorant Garamond", Georgia, serif', SAN = 'Archivo, system-ui, sans-serif';
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#26180f"); g.addColorStop(1, "#140d08"); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.textAlign = "center"; x.fillStyle = "#efe4d2"; x.font = "600 46px " + SER; if ("letterSpacing" in x) x.letterSpacing = "14px"; x.fillText("RAÍCES", W / 2 + 7, 112); if ("letterSpacing" in x) x.letterSpacing = "0px";
+  x.font = "600 72px " + SER;
+  const ln = partirLineas(x, p.nombre || "Chorreador de raíz", 940, 2);
+  // de abajo hacia arriba: botón, precio, frase, nombre, número; la foto usa lo que queda
+  let y = 1772 - 48;
+  const yUsd = p.precio ? y : 0; if (p.precio) y -= 46;
+  const yPr = p.precio ? y : 0; if (p.precio) y -= 104;
+  const ySub = y; y -= 74;
+  const yNom = y - (ln.length - 1) * 78; y = yNom - 84;
+  const yN = y, fx = 60, fy = 160, fw = 960, fh = yN - 64 - fy, k = Math.max(fw / img.width, fh / img.height), iw = img.width * k, ih = img.height * k;
+  x.save(); redondo(x, fx, fy, fw, fh, 30); x.clip(); x.drawImage(img, fx + (fw - iw) / 2, fy + (fh - ih) / 2, iw, ih); x.restore();
+  x.strokeStyle = "rgba(239,228,210,.25)"; x.lineWidth = 2; redondo(x, fx, fy, fw, fh, 30); x.stroke();
+  x.fillStyle = "#d9a066"; x.font = "600 30px " + SAN; x.fillText("N.° " + fmtN(p.n) + " · PIEZA ÚNICA", W / 2, yN);
+  x.fillStyle = "#f4e9dd"; x.font = "600 72px " + SER; ln.forEach((l, i) => x.fillText(l, W / 2, yNom + i * 78));
+  x.fillStyle = "#cdb89c"; x.font = "500 31px " + SAN; x.fillText("Tallada a mano en una raíz real de cafeto · Los Santos", W / 2, ySub);
+  if (p.precio) { x.fillStyle = "#d9a066"; x.font = "700 96px " + SER; x.fillText(crc(p.precio), W / 2, yPr); x.fillStyle = "#b39c80"; x.font = "500 30px " + SAN; x.fillText("≈ " + usd(p.precio), W / 2, yUsd); }
+  const wa = waTxt(), cta = wa ? "Pídala por WhatsApp · " + wa : "Escríbanos · @" + (ST.S.ig || "r_raices_cr");
+  x.font = "700 36px " + SAN; const cw = Math.min(980, x.measureText(cta).width + 100);
+  x.fillStyle = "#b3122e"; redondo(x, (W - cw) / 2, 1772, cw, 92, 46); x.fill(); x.fillStyle = "#fff"; x.fillText(cta, W / 2, 1831);
+  const blob = await new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error("No se pudo crear la imagen.")), "image/jpeg", .92));
+  return new File([blob], "raices-" + fmtN(p.n) + ".jpg", {type: "image/jpeg"});
+}
+async function historias(lista) {
+  if (!lista.length) { toast("No hay piezas publicadas con foto."); return; }
+  await asegurarWA();
+  toast(lista.length === 1 ? "Preparando la imagen…" : `Preparando ${lista.length} imágenes…`);
+  const files = [];
+  for (const p of lista) { try { files.push(await imagenHistoria(p)); } catch (e) { toast(e.message || "No se pudo crear una imagen."); } }
+  if (!files.length) return;
+  const urls = files.map(f => URL.createObjectURL(f)), link = lista.length === 1 ? linkPieza(lista[0]) : linkBase();
+  let d = $("#hs-dlg"); if (!d) { d = document.createElement("dialog"); d.id = "hs-dlg"; d.className = "ask hs-dlg"; document.body.append(d); }
+  const puede = !!(navigator.canShare && navigator.canShare({files}));
+  d.innerHTML = `<form method="dialog"><h2>${files.length === 1 ? "Imagen para historia" : files.length + " imágenes para historias"}</h2><div class="hs-prev">${urls.map((u, i) => `<a href="${u}" download="${esc(files[i].name)}"><img src="${u}" alt="Imagen de ${esc(files[i].name)}"></a>`).join("")}</div><p class="mut" style="font-size:14px">${puede ? "Toque <b>Compartir</b> y escoja Instagram (Historia) o WhatsApp (Estado)." : "Toque cada imagen para descargarla y súbala a su Historia de Instagram o Estado de WhatsApp."} En Instagram agregue el sticker de <b>Enlace</b> y pegue el enlace: ya quedó copiado.</p><div class="row">${puede ? `<button type="button" class="btn pri" id="hs-share">Compartir</button>` : ""}<button type="button" class="btn" id="hs-link">Copiar enlace</button><button class="btn" value="no">Cerrar</button></div></form>`;
+  const sh = $("#hs-share", d); if (sh) sh.onclick = async () => { try { await navigator.share({files}); } catch (e) { if (e?.name !== "AbortError") toast("No se pudo compartir; toque la imagen para descargarla."); } };
+  $("#hs-link", d).onclick = () => copiar(link);
+  d.onclose = () => setTimeout(() => urls.forEach(u => URL.revokeObjectURL(u)), 60000);
+  try { await navigator.clipboard.writeText(link); } catch (e) {}
+  d.showModal();
+}
+
 /* ---------- clientes: locales (Casas Raíces) y compradores ---------- */
 const tiposL = () => [...new Set([...ST.L.values()].map(l => l.tipo).filter(Boolean))].sort();
 V.clientes = {
@@ -2323,6 +2444,9 @@ const A = {
   adjAuto: () => { DR.adj = {...DR.adj, b: 1.06, c: 1.1, s: 1.12, k: .04}; edRender(); },
   adjReset: () => { DR.adj = {b: 1, c: 1, s: 1, k: 0, r: DR.adj?.r || 0}; edRender(); },
   adjOk: async b => { b.disabled = true; b.textContent = "Aplicando…"; ST.up++; try { const f0 = DR.ed.fotos[DR.sel]; DR.ed.fotos[DR.sel] = await rehacerFoto(f0, DR.adj); DR.borrar = [...(DR.borrar || []), f0.w, f0.t]; DR.adj = null; DR.dirty = true; } catch (e) { toast(e.message || "No se pudo ajustar."); } ST.up--; edRender(); },
+  tarjetasQR: () => tarjetasQR(),
+  historiasTodas: () => historias(piezasVenta()),
+  historia: () => { const p = ST.P.get(DR.ed?.id) || DR.ed; historias(p ? [p] : []); },
   fondoRe: async b => { await GH.fondoReintentar(b.dataset.id); refresh(); },
   fondoX: b => { GH.fondoDescartar(b.dataset.id); },
   edDelF: async () => { if (!(await ask("¿Quitar esta foto?", "Se quita de la pieza al guardar. El archivo se borra para liberar espacio.", "Quitar", "Cancelar"))) return; const f = DR.ed.fotos.splice(DR.sel, 1)[0]; DR.sel = 0; DR.dirty = true; DR.borrar = [...(DR.borrar || []), f.o, f.w, f.t, ...(f.orig ? [f.orig.w, f.orig.t] : [])]; edRender(); },
