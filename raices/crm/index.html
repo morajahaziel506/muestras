@@ -1138,7 +1138,7 @@ const LCORTA = {mini: "Mini", clasica: "Clásica", maestra: "Maestra", coleccion
 const P_EST = ["Por llamar", "Mensaje enviado", "Respondió", "Sin respuesta", "Interesado", "Pieza dejada", "Vendió", "No le interesa"];
 const P_COL = {"Por llamar": "var(--e-borrador)", "Mensaje enviado": "var(--e-consignacion)", "Respondió": "var(--e-apartada)", "Sin respuesta": "var(--e-borrador)", "Interesado": "var(--e-apartada)", "Pieza dejada": "var(--e-exhibicion)", "Vendió": "var(--e-disponible)", "No le interesa": "var(--e-vendida)"};
 const FAC = [["tamano", "Tamaño", .25], ["complejidad", "Forma y complejidad", .3], ["acabado", "Acabado", .15], ["veta", "Belleza de la raíz", .2], ["rareza", "Rareza", .1]];
-const DEF = {wa: "", ig: "r_raices_cr", sinpe: "", com: 30, tc: 505, url: "", mostrarVendidas: true,
+const DEF = {wa: "62231411", ig: "r_raices_cr", sinpe: "62231411", com: 30, tc: 505, url: "", mostrarVendidas: true,
   bandas: {mini: [40000, 70000], clasica: [100000, 150000], maestra: [200000, 300000], coleccion: [350000, 600000]},
   tarifa: 5000, autoPub: true, autoIA: true, pubDirecto: true, mejorar: true, fondo: ""};
 const PUBKEYS = ["wa", "ig", "com", "tc", "url", "mostrarVendidas", "bandas"];
@@ -1202,7 +1202,7 @@ const waLink = (msg, s) => { const d = digits(s.wa); const n = d.length === 8 ? 
 
 function pubSrc() {
   if (ST.admin || ST.live) return {pz: [...ST.CAT.values()], pr: ST.PRO, s: ST.S};
-  const s = {...clone(DEF), ...(ST.snap.pub || {})};
+  const s = {...clone(DEF), ...(ST.snap.pub || {})}; if (!s.wa) s.wa = DEF.wa;
   return {pz: ST.snap.piezas || [], pr: new Map((ST.snap.propuestas || []).map(x => [x.id, x])), s};
 }
 const ORD = {disponible: 0, consignacion: 0, apartada: 1, exhibicion: 2, vendida: 3};
@@ -1483,6 +1483,7 @@ function suscribir() {
   }, e => { listo(c); toast("Sin conexión con los datos (" + (e?.code || "") + ")."); });
   for (const path of ["privado/ajustes", "publico/ajustes"]) ST.db.doc(path).onSnapshot(d => {
     if (d.exists) Object.assign(ST.S, clone(d.data()));
+    for (const k of ["wa", "sinpe"]) if (!ST.S[k]) ST.S[k] = DEF[k];
     if (!d.metadata.fromCache) listo(path);
     refresh();
   }, () => listo(path));
@@ -2648,7 +2649,7 @@ if (window.GH) { Object.assign(A, GH.acciones || {}); GH.app = {ST, renderPublic
   const got = new Set(), fin = () => { if (got.size === 3 && (ST.CAT.size || !(ST.snap.piezas || []).length)) { ST.live = true; renderPublic(); } };
   db.collection("catalogo").onSnapshot(s => { ST.CAT.clear(); s.docs.forEach(d => ST.CAT.set(d.id, {...clone(d.data()), id: d.id})); if (!s.metadata.fromCache) got.add("c"); fin(); }, () => {});
   db.collection("propuestas").onSnapshot(s => { ST.PRO.clear(); s.docs.forEach(d => ST.PRO.set(d.id, {...clone(d.data()), id: d.id})); if (!s.metadata.fromCache) got.add("p"); fin(); }, () => {});
-  db.doc("publico/ajustes").onSnapshot(d => { if (d.exists) Object.assign(ST.S, clone(d.data())); if (!d.metadata.fromCache) got.add("s"); fin(); }, () => {});
+  db.doc("publico/ajustes").onSnapshot(d => { if (d.exists) Object.assign(ST.S, clone(d.data())); if (!ST.S.wa) ST.S.wa = DEF.wa; if (!d.metadata.fromCache) got.add("s"); fin(); }, () => {});
 })();
 }
 /* Raíces · «Ajustar recorte»: corregir a mano lo que el recorte automático quitó de más (o dejó de más).
