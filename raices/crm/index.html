@@ -883,7 +883,8 @@ window.GH = (() => {
     if (!location.hash || location.hash === "#") history.replaceState(null, "", "#inicio");
     a.arrancarAdmin().then(() => { estado(); fotosCompartidas(); if (G.data.privado?.ajustes?.claveTemporal) setTimeout(() => cambiarClave(true), 600); });
     setInterval(revisarRemoto, 60000);
-    setInterval(revisarFondos, 20000); setTimeout(revisarFondos, 3000);
+    setInterval(vigilarFondos, 4000); setInterval(revisarFondos, 60000); setTimeout(revisarFondos, 3000);
+    addEventListener("visibilitychange", () => { if (!document.hidden) { ultimoHF = ""; vigilarFondos(); } });
   }
   async function cambiarClave(primera) {
     const a = app();
@@ -912,16 +913,21 @@ window.GH = (() => {
     ids = [...new Set(ids.filter(x => /^[a-f0-9]{16,64}$/.test(x)))];
     if (!ids.length) return null;
     clearTimeout(guardT); await guardar();
-    if (G.pend.length) throw {message: G.error || "Primero hay que terminar de guardar las fotos. Intente de nuevo en un momento."};
+    if (G.pend.some(f => ids.includes(f.id))) { await guardar(); if (G.pend.some(f => ids.includes(f.id))) throw {message: G.error || "Primero hay que terminar de guardar las fotos. Intente de nuevo en un momento."}; }
     const id = nuevoId().slice(0, 12), d = {ids, estilo, t: Date.now(), hechos: {}, errores: {}, lotes: []};
     try { await gh("POST", "/dispatches", {event_type: "raices-fondos", client_payload: {rama: DATOS, pedido: id, estilo, fotos: ids, ...(mascaras ? {mascaras} : {})}}); }
     catch (e) { throw {message: e.code === 403 || e.code === 404 ? "La llave de GitHub no deja pedir el cambio de fondo. Revise que tenga Contents: Read and write." : "GitHub no recibió el pedido. Intente de nuevo."}; }
     escribir("fondos/" + id, d);
     app()?.refresh();
-    setTimeout(revisarFondos, 60000);
-    return id;
+    ultimoHF = ""; return id;
   }
-  let revisandoF = false;
+  let revisandoF = false, ultimoHF = "", vigilando = false;
+  async function vigilarFondos() {
+    if (vigilando || !G.key || document.hidden || !pedidos().some(p => !p.fallo)) return;
+    vigilando = true;
+    try { const h = await ref(DATOS); if (h && h !== ultimoHF) { ultimoHF = h; await revisarFondos(); } } catch (e) {}
+    vigilando = false;
+  }
   async function revisarFondos() {
     const abiertos = pedidos().filter(p => !p.fallo);
     if (!G.key || revisandoF || !abiertos.length || document.hidden) return;
@@ -987,11 +993,21 @@ window.GH = (() => {
   }
 
   /* ---------- catálogo público ---------- */
+  /* una foto recién publicada puede tardar un minuto en llegar a la página: mientras tanto se toma directo de GitHub */
+  if (CFG.modo !== "crm") addEventListener("error", e => {
+    const im = e.target, m = im && im.tagName === "IMG" && !im.dataset.gh && (im.getAttribute("src") || "").match(/(?:^|\/)fotos\/([a-f0-9]{16,64})\.jpg$/);
+    if (m) { im.dataset.gh = 1; im.removeAttribute("srcset"); im.src = "https://raw.githubusercontent.com/" + OWNER + "/" + REPO + "/" + MAIN + "/" + DIR_FOTOS + m[1] + ".jpg"; }
+  }, true);
   async function arrancarCatalogo() {
     try {
-      const r = await fetch("catalogo.json?v=" + Date.now(), {cache: "no-store"});
-      if (!r.ok) return;
-      const j = await r.json(), a = app();
+      let j = null;
+      try {
+        const c = new AbortController(), to = setTimeout(() => c.abort(), 3500);
+        const r = await fetch(API + "/contents/" + FILE_CAT + "?ref=" + MAIN + "&v=" + Date.now(), {headers: {Accept: "application/vnd.github.raw"}, cache: "no-store", signal: c.signal});
+        clearTimeout(to); if (r.ok) j = await r.json();
+      } catch (e) {}
+      if (!j) { const r = await fetch("catalogo.json?v=" + Date.now(), {cache: "no-store"}); if (!r.ok) return; j = await r.json(); }
+      const a = app();
       if (JSON.stringify(j) !== JSON.stringify(a.ST.snap)) { a.ST.snap = j; if (!document.querySelector("#lb")?.open) a.renderPublic(); }
     } catch (e) {}
   }
@@ -1490,7 +1506,7 @@ function autoPublicar() {
     // En GitHub solo entra la dueña: cada cambio guardado se publica a los pocos segundos,
     // aunque tenga una pieza abierta (lo que aún no guardó en esa pieza no se publica).
     if (ST.up || ST.iaRun || (DR.dirty && !$("#drawer")?.hidden) || Date.now() - (ST.lastAct || 0) < 4000) return;
-    if (Date.now() - (ST.pubUlt || 0) < 40000) return; // como mucho una publicación cada 40 s (GitHub Pages limita las actualizaciones)
+    if (Date.now() - (ST.pubUlt || 0) < 15000) return; // como mucho una publicación cada 15 s; el catálogo lee directo de GitHub, sin esperar a la página
     if (pendientes()) publicar(true);
     return;
   }
@@ -1896,25 +1912,26 @@ const FONDO_CSS = {crema: "radial-gradient(circle at 50% 45%,#faf6ef,#e4d8c6)", 
 function fondoCardHTML() {
   if (!window.GH) return "";
   const v = FONDOS[ST.S.fondo] ? ST.S.fondo : "";
-  return `<section class="card fondos-card" style="margin-bottom:16px"><h2>Fondo de las fotos</h2><p class="mut" style="font-size:14.5px;margin:-4px 0 12px">Se le quita el fondo a cada foto y se pone uno de estudio, con la pieza centrada y una sombra suave. Lo hace GitHub gratis: unos minutos después de subirlas, las fotos se cambian solas.</p><div class="fsw" role="radiogroup" aria-label="Fondo de las fotos"><label class="fs"><input type="radio" name="fondo" value="" data-c="fondo" ${v ? "" : "checked"}><span class="sw sw0">Sin cambiar</span><small>Queda como la tomó.</small></label>${Object.entries(FONDOS).map(([k, [t, d]]) => `<label class="fs"><input type="radio" name="fondo" value="${k}" data-c="fondo" ${v === k ? "checked" : ""}><span class="sw" style="background:${FONDO_CSS[k]}"></span><b>${t}</b><small>${d}</small></label>`).join("")}</div><div id="fondos-st"></div></section>`;
+  return `<section class="card fondos-card" style="margin-bottom:16px"><h2>Fondo de las fotos</h2><p class="mut" style="font-size:14.5px;margin:-4px 0 12px">Se le quita el fondo a cada foto y se pone uno de estudio, con la pieza centrada y una sombra suave. Lo hace GitHub gratis mientras usted sigue subiendo: cerca de un minuto después, las fotos se cambian solas.</p><div class="fsw" role="radiogroup" aria-label="Fondo de las fotos"><label class="fs"><input type="radio" name="fondo" value="" data-c="fondo" ${v ? "" : "checked"}><span class="sw sw0">Sin cambiar</span><small>Queda como la tomó.</small></label>${Object.entries(FONDOS).map(([k, [t, d]]) => `<label class="fs"><input type="radio" name="fondo" value="${k}" data-c="fondo" ${v === k ? "checked" : ""}><span class="sw" style="background:${FONDO_CSS[k]}"></span><b>${t}</b><small>${d}</small></label>`).join("")}</div><div id="fondos-st"></div></section>`;
 }
 function fondosStHTML() {
   if (!window.GH) return "";
   const L = GH.fondosEstado();
-  return L.length ? `<div class="fprog">${L.map(x => x.fallo ? `<div class="fpi err"><span>GitHub no terminó ${x.total - x.listos} de ${x.total} fotos (fondo ${esc(FONDOS[x.estilo]?.[0] || x.estilo)}).</span><span class="row"><button class="btn sm" type="button" data-a="fondoRe" data-id="${esc(x.id)}">Reintentar</button><button class="btn sm ghost" type="button" data-a="fondoX" data-id="${esc(x.id)}">Dejarlas así</button></span></div>` : `<div class="fpi"><span class="spin" aria-hidden="true"></span><span><b>Poniendo el fondo ${esc(FONDOS[x.estilo]?.[0] || x.estilo)}:</b> ${x.listos} de ${x.total} ${x.total === 1 ? "foto lista" : "fotos listas"}${x.listos ? "" : ` · ${Math.max(1, Math.round(1.5 + x.total / 25))} a ${Math.round(4 + x.total / 8)} minutos`}</span></div>`).join("")}</div>` : "";
+  return L.length ? `<div class="fprog">${L.map(x => x.fallo ? `<div class="fpi err"><span>GitHub no terminó ${x.total - x.listos} de ${x.total} fotos (fondo ${esc(FONDOS[x.estilo]?.[0] || x.estilo)}).</span><span class="row"><button class="btn sm" type="button" data-a="fondoRe" data-id="${esc(x.id)}">Reintentar</button><button class="btn sm ghost" type="button" data-a="fondoX" data-id="${esc(x.id)}">Dejarlas así</button></span></div>` : `<div class="fpi"><span class="spin" aria-hidden="true"></span><span><b>Poniendo el fondo ${esc(FONDOS[x.estilo]?.[0] || x.estilo)}:</b> ${x.listos} de ${x.total} ${x.total === 1 ? "foto lista" : "fotos listas"}${x.listos ? "" : x.total <= 20 ? " · cerca de 1 minuto" : ` · unos ${Math.ceil(1 + x.total / 20)} minutos`}</span></div>`).join("")}</div>` : "";
 }
-async function pedirFondoDe(ids, estilo) {
+async function pedirFondoDe(ids, estilo, callado) {
   if (!window.GH || !FONDOS[estilo] || !ids.length) return;
-  try { await GH.pedirFondo(ids, estilo); toast(`GitHub está poniendo el fondo ${FONDOS[estilo][0]} a ${ids.length} ${ids.length === 1 ? "foto" : "fotos"}. En unos minutos se cambian solas.`); }
+  try { await GH.pedirFondo(ids, estilo); if (!callado) toast(`GitHub está poniendo el fondo ${FONDOS[estilo][0]} a ${ids.length} ${ids.length === 1 ? "foto" : "fotos"}. En cerca de un minuto se cambian solas; puede seguir trabajando.`); }
   catch (e) { toast(e?.message || "No se pudo pedir el cambio de fondo."); }
   refresh();
 }
 /* llega el resultado de GitHub: cada foto vieja se cambia por la del fondo nuevo (la original se guarda en f.orig) */
 async function aplicarFondo(mapa, estilo) {
-  const borrar = [];
+  const borrar = [], usados = new Set();
   const cambia = f => {
     const k = mapa[f.w] ? f.w : f.orig && mapa[f.orig.w] ? f.orig.w : null;
     if (!k) return null;
+    usados.add(k);
     const r = mapa[k], orig = f.orig || {w: f.w, t: f.t, a: f.a, src: f.src};
     if (f.w !== orig.w && f.w !== r.w) borrar.push(f.w, f.t);
     return {...f, o: r.w, w: r.w, t: r.t, a: r.a || f.a, hd: 1, fondo: estilo, orig, ...(r.m ? {mk: r.m} : {})};
@@ -1930,6 +1947,8 @@ async function aplicarFondo(mapa, estilo) {
     if (DR.kind === "pieza" && DR.id === p.id && DR.ed) { DR.ed.fotos = (DR.ed.fotos || []).map(f => cambia(f) || f); edRender(); }
   }
   for (const b of [...ST.B.values()]) { const nf = cambia(b); if (nf) { n++; ST.B.set(b.id, nf); await put("bandeja/" + b.id, nf); } }
+  ST.fondoPend = ST.fondoPend || {};
+  for (const [k, r] of Object.entries(mapa)) if (!usados.has(k)) ST.fondoPend[k] = {r, estilo}; else delete ST.fondoPend[k];
   if (ST.assets) for (const id of new Set(borrar)) ST.assets.delete(id).catch(() => {});
   refresh();
   return n;
@@ -2060,10 +2079,14 @@ async function subirArchivos(files) {
   const modo = ST.upMode, items = files.map(f => ({k: uid(), f, name: f.name, prog: 0, st: "En espera", url: URL.createObjectURL(f)}));
   ST.upq.unshift(...items); ST.up++; refresh();
   const res = new Array(items.length); let i = 0;
+  // el fondo se pide mientras se sigue subiendo: de 3 en 3, sin esperar a que terminen todas
+  const conFondo = window.GH && FONDOS[ST.S.fondo] ? ST.S.fondo : null, pedidosF = [];
+  let porPedir = [], pedT = 0;
+  const pedir = () => { clearTimeout(pedT); if (!porPedir.length) return; const ids = porPedir.splice(0); pedidosF.push(pedirFondoDe(ids, conFondo, pedidosF.length > 0)); };
   const worker = async () => {
     while (i < items.length) {
       const k = i++, it = items[k]; it.st = "Subiendo…"; refresh();
-      try { res[k] = await procesarArchivo(it.f, p => { it.prog = p; const b = $(`#q-${it.k} .pb i`); if (b) b.style.width = Math.round(p * 100) + "%"; }); it.st = "Lista"; }
+      try { res[k] = await procesarArchivo(it.f, p => { it.prog = p; const b = $(`#q-${it.k} .pb i`); if (b) b.style.width = Math.round(p * 100) + "%"; }); it.st = "Lista"; if (conFondo) { porPedir.push(res[k].w); if (porPedir.length >= 3) pedir(); else { clearTimeout(pedT); pedT = setTimeout(pedir, 4000); } } }
       catch (e) { it.err = true; it.st = e?.code === "quota_exceeded" ? "Sin espacio" : (e?.message || "No se pudo subir"); }
       refresh();
     }
@@ -2079,7 +2102,12 @@ async function subirArchivos(files) {
     else grupos = ok.map(f => [f]);
     for (const g of grupos) await crearPieza(g);
     toast(`${grupos.length} ${grupos.length === 1 ? "pieza creada" : "piezas creadas"} con ${ok.length} ${ok.length === 1 ? "foto" : "fotos"}.`);
-  } finally { ST.up--; refresh(); if (ok.length && window.GH && FONDOS[ST.S.fondo]) await pedirFondoDe(ok.map(f => f.w), ST.S.fondo); }
+  } finally {
+    ST.up--; refresh();
+    if (conFondo) { pedir(); await Promise.all(pedidosF); }
+    const pend = ST.fondoPend || {}, ids = ok.map(f => f.w).filter(w => pend[w]);
+    if (ids.length) { const porEstilo = {}; for (const w of ids) { const x = pend[w]; (porEstilo[x.estilo] = porEstilo[x.estilo] || {})[w] = x.r; } for (const [e, m] of Object.entries(porEstilo)) await aplicarFondo(m, e); }
+  }
 }
 
 /* ---------- vender sin gastar: tarjetas con QR e imágenes para historias ---------- */
@@ -2477,7 +2505,7 @@ const A = {
     if (GH.fondoPendiente(f.orig.w)) { toast("GitHub todavía está trabajando en esta foto. En un momento se cambia sola; después la puede ajustar."); return; }
     if (!f.mk) {
       const otras = DR.ed.fotos.filter(x => x.fondo && x.orig && !x.mk);
-      if (!(await ask("Preparar el recorte", `Esta foto se recortó antes de que existiera el editor. GitHub tiene que prepararla (queda igual que ahora) en 1 a 3 minutos${otras.length > 1 ? `, junto con las otras ${otras.length - 1} fotos de esta pieza` : ""}. Después toque otra vez «Ajustar recorte».`, "Preparar", "Cancelar"))) return;
+      if (!(await ask("Preparar el recorte", `Esta foto se recortó antes de que existiera el editor. GitHub tiene que prepararla (queda igual que ahora) en cerca de un minuto${otras.length > 1 ? `, junto con las otras ${otras.length - 1} fotos de esta pieza` : ""}. Después toque otra vez «Ajustar recorte».`, "Preparar", "Cancelar"))) return;
       const por = {}; for (const x of otras) (por[x.fondo] = por[x.fondo] || []).push(x.orig.w);
       for (const [est, ids] of Object.entries(por)) await pedirFondoDe(ids, est);
       return;
@@ -2486,7 +2514,7 @@ const A = {
       if (!cambios && estilo === f.fondo) return;
       const e = png ? await GH.subirPNG(png) : null;
       await GH.pedirFondo([f.orig.w], estilo, {[f.orig.w]: {m: f.mk, e, d: Math.round(d * 1e5) / 1e5}});
-      toast("Guardado. GitHub está aplicando el recorte en 4K; la foto se cambia sola en 1 a 3 minutos.");
+      toast("Guardado. GitHub está aplicando el recorte en 4K; la foto se cambia sola en cerca de un minuto.");
       refresh();
     }});
     edRender();
@@ -2709,7 +2737,7 @@ window.Recorte = (() => {
   <div class="rec-row"><button type="button" data-r="deshacer" disabled>↶ Deshacer</button><button type="button" data-r="rehacer" disabled>↷ Rehacer</button><button type="button" data-r="reset" disabled>Como estaba</button></div>
   <div class="rec-seg" role="group" aria-label="Vista"><button type="button" data-v="marcas" aria-pressed="true">Ver lo que se quita</button><button type="button" data-v="resultado" aria-pressed="false">Ver con el fondo</button></div>
   <div class="rec-fon" role="group" aria-label="Fondo"><span>Fondo:</span>${Object.entries(FONDO).map(([k, [c0, c1, t]]) => `<button type="button" data-f="${k}" aria-pressed="${k === estilo}"><i style="background:radial-gradient(circle,${c0},${c1})"></i>${t}</button>`).join("")}</div>
-  <p class="rec-tip">Lo rojo es lo que se quita. Con <b>Recuperar</b> pinte encima de lo que se borró de más; con <b>Borrar</b>, lo que sobra. Use dos dedos para acercar y moverse. Al guardar, GitHub lo aplica en 4K con la sombra, en 1 a 3 minutos.</p>
+  <p class="rec-tip">Lo rojo es lo que se quita. Con <b>Recuperar</b> pinte encima de lo que se borró de más; con <b>Borrar</b>, lo que sobra. Use dos dedos para acercar y moverse. Al guardar, GitHub lo aplica en 4K con la sombra, en cerca de un minuto.</p>
  </div>
 </div>`;
   }

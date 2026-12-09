@@ -24,7 +24,7 @@ jobs:
           python3 - <<'EOF' >> "$GITHUB_OUTPUT"
           import json, math, os
           n = len(json.loads(os.environ["PEDIDO"]).get("fotos") or [])
-          k = max(1, min(10, math.ceil(n / 5)))
+          k = max(1, min(20, n))  # una foto por máquina (hasta 20 a la vez): así tarda cerca de un minuto
           print("partes=" + json.dumps(list(range(k))))
           print("total=" + str(k))
           EOF
