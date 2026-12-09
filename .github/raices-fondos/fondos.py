@@ -3,6 +3,9 @@
 Lo ejecuta GitHub Actions (.github/workflows/raices-fondos.yml) cuando el CRM lo pide.
 Lee las fotos de la rama de datos, las procesa y guarda las nuevas en la misma rama,
 con un archivo que dice qué foto nueva reemplaza a cuál. El CRM lo lee y cambia las fotos.
+También guarda la máscara del recorte (PNG en gris) para que el CRM la pueda corregir a mano.
+Si el pedido trae correcciones (editor «Ajustar recorte» del CRM), se parte de la máscara guardada,
+se ajusta el borde y se aplican las pinceladas (recuperar / borrar) a resolución completa.
 
 Modelo: BiRefNet_lite (licencia MIT), https://huggingface.co/onnx-community/BiRefNet_lite-ONNX
 """
@@ -10,6 +13,7 @@ import base64
 import hashlib
 import io
 import json
+import math
 import os
 import re
 import sys
@@ -193,21 +197,64 @@ def componer(rgb, a, estilo):
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
 
 
-def procesar(datos, estilo):
-    """datos: bytes de la foto. Devuelve (jpg 4K, jpg 1600, proporción)."""
+def leer_png(png, w, h, color=False):
+    m = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_UNCHANGED if color else cv2.IMREAD_GRAYSCALE)
+    if m is None:
+        raise ValueError("Una imagen del recorte no se pudo leer")
+    m = m.astype(np.float32) / (65535 if m.dtype == np.uint16 else 255)
+    return cv2.resize(m, (w, h), interpolation=cv2.INTER_LINEAR) if m.shape[:2] != (h, w) else m
+
+
+def ajustar_borde(a, d):
+    """Agranda (d > 0) o achica (d < 0) el recorte d pixeles, con borde suave. Igual que la vista previa del CRM."""
+    if not d:
+        return a
+    s = abs(d) * 0.7 + 1
+    b = cv2.GaussianBlur(a, (0, 0), s)
+    th = 0.5 * math.erfc(d / s / math.sqrt(2))
+    x = np.clip((b - (th - 0.08)) / 0.16, 0, 1)
+    return x * x * (3 - 2 * x)
+
+
+def corregir(a, fix, png_ed):
+    """fix: {"d": borde en fracción del ancho}; png_ed: pinceladas en RGBA (rojo = 255 recuperar / 0 borrar, alfa = cuánto)."""
+    h, w = a.shape
+    a = ajustar_borde(a, float(fix.get("d") or 0) * w)
+    if png_ed:
+        ed = cv2.imdecode(np.frombuffer(png_ed, np.uint8), cv2.IMREAD_UNCHANGED)
+        if ed is None or ed.ndim != 3 or ed.shape[2] != 4:
+            raise ValueError("Las correcciones del recorte no se pudieron leer")
+        ed = ed.astype(np.float32) / 255
+        e, v = ed[..., 3], ed[..., 2] * ed[..., 3]  # se escala premultiplicado para no oscurecer las orillas
+        e = cv2.resize(e, (w, h), interpolation=cv2.INTER_LINEAR)
+        v = cv2.resize(v, (w, h), interpolation=cv2.INTER_LINEAR)
+        a = a * (1 - e) + v
+    return a.clip(0, 1).astype(np.float32)
+
+
+def png_mascara(a):
+    ok, b = cv2.imencode(".png", np.clip(a * 255 + 0.5, 0, 255).astype(np.uint8), [cv2.IMWRITE_PNG_COMPRESSION, 9])
+    return b.tobytes()
+
+
+def procesar(datos, estilo, masc=None, fix=None, png_ed=None):
+    """datos: bytes de la foto; masc: PNG de la máscara guardada (opcional); fix/png_ed: correcciones del editor.
+    Devuelve (jpg 4K, jpg 1600, proporción, png de la máscara final)."""
     im = ImageOps.exif_transpose(Image.open(io.BytesIO(datos))).convert("RGB")
     if max(im.size) > MAX_LADO:
         k = MAX_LADO / max(im.size)
         im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
     rgb = np.asarray(im)
-    a = refinar(rgb, mascara(rgb))
+    a = leer_png(masc, im.width, im.height) if masc else refinar(rgb, mascara(rgb))
+    if fix is not None:
+        a = corregir(a, fix, png_ed)
     out = Image.fromarray(componer(rgb, a, estilo))
     bw = io.BytesIO()
     out.save(bw, "JPEG", quality=92, subsampling=0, optimize=True, progressive=True)
     k = min(1, MAX_T / max(out.size))
     bt = io.BytesIO()
     out.resize((round(out.width * k), round(out.height * k)), Image.LANCZOS).save(bt, "JPEG", quality=86, optimize=True, progressive=True)
-    return bw.getvalue(), bt.getvalue(), round(out.width / out.height, 3)
+    return bw.getvalue(), bt.getvalue(), round(out.width / out.height, 3), png_mascara(a)
 
 
 # ---------- GitHub ----------
@@ -265,6 +312,12 @@ def main():
     if not re.fullmatch(r"raices-[a-z0-9-]{1,40}", rama) or not re.fullmatch(r"[a-z0-9]{6,40}", pedido) or estilo not in ESTILOS:
         raise SystemExit("Pedido inválido")
     fotos = [f for f in fotos if isinstance(f, str) and re.fullmatch(r"[a-f0-9]{16,64}", f)][:400]
+    hexa = lambda x: isinstance(x, str) and re.fullmatch(r"[a-f0-9]{16,64}", x)
+    # correcciones del editor: {foto original: {"m": máscara guardada, "e": pinceladas (png) o null, "d": borde}}
+    mascaras = {}
+    for k, v in (p.get("mascaras") or {}).items():
+        if hexa(k) and isinstance(v, dict) and hexa(v.get("m")) and (v.get("e") is None or hexa(v.get("e"))) and isinstance(v.get("d", 0), (int, float)) and abs(v.get("d", 0)) <= 0.05:
+            mascaras[k] = v
     parte, partes = int(os.environ.get("PARTE", "0")), int(os.environ.get("PARTES", "1"))
     mias = fotos[parte::partes]
     dir_fotos, dir_ped = "raices/fotos/", "raices/crm/fondos/" + pedido + "/"
@@ -286,11 +339,16 @@ def main():
         t0 = time.time()
         try:
             datos = gh("GET", f"/contents/{dir_fotos}{fid}.jpg?ref={rama}", raw=True)
-            w, t, asp = procesar(datos, estilo)
+            fix = mascaras.get(fid)
+            masc = gh("GET", f"/contents/{dir_fotos}{fix['m']}.png?ref={rama}", raw=True) if fix else None
+            ped = gh("GET", f"/contents/{dir_fotos}{fix['e']}.png?ref={rama}", raw=True) if fix and fix.get("e") else None
+            w, t, asp, mpng = procesar(datos, estilo, masc, fix, ped)
             nw, nt = hashlib.sha1(w).hexdigest()[:32], hashlib.sha1(t).hexdigest()[:32]
             entradas.append({"path": f"{dir_fotos}{nw}.jpg", "mode": "100644", "type": "blob", "sha": blob(w)})
             entradas.append({"path": f"{dir_fotos}{nt}.jpg", "mode": "100644", "type": "blob", "sha": blob(t)})
-            mapa[fid] = {"w": nw, "t": nt, "a": asp}
+            mid = hashlib.sha1(mpng).hexdigest()[:32]
+            entradas.append({"path": f"{dir_fotos}{mid}.png", "mode": "100644", "type": "blob", "sha": blob(mpng)})
+            mapa[fid] = {"w": nw, "t": nt, "a": asp, "m": mid}
             print(f"  {fid}: listo en {time.time() - t0:.1f} s", flush=True)
         except Exception as e:  # una foto mala no detiene las demás
             errores[fid] = str(e)[:200] or "error"
@@ -303,7 +361,13 @@ def main():
 
 if __name__ == "__main__":
     if len(sys.argv) > 2 and sys.argv[1] == "--prueba":  # uso local: fondos.py --prueba estilo entrada.jpg salida.jpg
-        w, _, _ = procesar(open(sys.argv[3], "rb").read(), sys.argv[2])
+        # fondos.py --prueba estilo entrada.jpg salida.jpg [mascara.png [pinceladas.png borde]]
+        masc = open(sys.argv[5], "rb").read() if len(sys.argv) > 5 and os.path.exists(sys.argv[5]) else None
+        ed = open(sys.argv[6], "rb").read() if len(sys.argv) > 6 and os.path.exists(sys.argv[6]) else None
+        fix = {"d": float(sys.argv[7]) if len(sys.argv) > 7 else 0} if masc and (ed or len(sys.argv) > 7) else None
+        w, _, _, m = procesar(open(sys.argv[3], "rb").read(), sys.argv[2], masc, fix, ed)
         open(sys.argv[4], "wb").write(w)
+        if len(sys.argv) > 5 and not masc:
+            open(sys.argv[5], "wb").write(m)
     else:
         main()

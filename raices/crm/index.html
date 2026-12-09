@@ -902,13 +902,19 @@ window.GH = (() => {
   /* ---------- quitar el fondo: lo hace GitHub Actions (.github/workflows/raices-fondos.yml) ---------- */
   const DIR_FONDOS = DIR + "/crm/fondos/", ESPERA_FONDO = 45 * 60000;
   const pedidos = () => Object.entries(coll("fondos")).map(([id, d]) => ({id, ...d}));
-  async function pedirFondo(ids, estilo) {
+  /* PNG del recorte (máscara o pinceladas): se guarda en la rama de datos, junto a las fotos */
+  async function subirPNG(b) {
+    const id = nuevoId(), r = await gh("POST", "/git/blobs", {content: await blobB64(b), encoding: "base64"});
+    await commitEn(DATOS, async () => [{path: DIR_FOTOS + id + ".png", mode: "100644", type: "blob", sha: r.sha}], "Raíces: corrección del recorte");
+    return id;
+  }
+  async function pedirFondo(ids, estilo, mascaras) {
     ids = [...new Set(ids.filter(x => /^[a-f0-9]{16,64}$/.test(x)))];
     if (!ids.length) return null;
     clearTimeout(guardT); await guardar();
     if (G.pend.length) throw {message: G.error || "Primero hay que terminar de guardar las fotos. Intente de nuevo en un momento."};
     const id = nuevoId().slice(0, 12), d = {ids, estilo, t: Date.now(), hechos: {}, errores: {}, lotes: []};
-    try { await gh("POST", "/dispatches", {event_type: "raices-fondos", client_payload: {rama: DATOS, pedido: id, estilo, fotos: ids}}); }
+    try { await gh("POST", "/dispatches", {event_type: "raices-fondos", client_payload: {rama: DATOS, pedido: id, estilo, fotos: ids, ...(mascaras ? {mascaras} : {})}}); }
     catch (e) { throw {message: e.code === 403 || e.code === 404 ? "La llave de GitHub no deja pedir el cambio de fondo. Revise que tenga Contents: Read and write." : "GitHub no recibió el pedido. Intente de nuevo."}; }
     escribir("fondos/" + id, d);
     app()?.refresh();
@@ -1043,6 +1049,7 @@ window.GH = (() => {
 
   return {
     url: id => CFG.modo === "crm" ? (LOCAL.get(id) || RAW + DIR_FOTOS + id + ".jpg") : "fotos/" + id + ".jpg",
+    pngURL: id => RAW + DIR_FOTOS + id + ".png", subirPNG,
     publicar, arrancar, ajustesHTML, acciones, _G: G,
     pedirFondo, revisarFondos, fondosEstado, fondoPendiente, fondoReintentar, fondoDescartar
   };
@@ -1092,6 +1099,7 @@ const IC = {
   star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
   share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
   hd: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9v6M11 9v6M7 12h4M14 9h2a3 3 0 0 1 0 6h-2z"/>',
+  brush: '<path d="M18.4 2.6a2 2 0 0 1 2.9 2.9L12 14.8 9.2 12z"/><path d="M9.2 12c-2 0-3.7 1.6-3.7 3.6 0 1.4-1 2.4-2.5 2.4 1 1.9 3 3 5.2 3 3.1 0 5.4-2.4 5.4-5.4"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[n] || ""}</svg>`;
@@ -1658,7 +1666,7 @@ function edRender() {
    <div class="gal">
     <figure class="gmain" style="margin:0"><div class="in">${f ? `<img id="ed-img" src="${blob(f.w)}" alt="Foto ${DR.sel + 1} de la pieza" style="${DR.adj ? adjCss(DR.adj) : ""}">` : `<span class="mut">Sin fotos</span>`}</div></figure>
     <div class="gth">${(p.fotos || []).map((x, i) => `<button type="button" data-a="edSel" data-i="${i}" aria-pressed="${i === DR.sel}" aria-label="Foto ${i + 1}"><img src="${blob(x.hd ? x.t : x.w)}" alt=""></button>`).join("")}<label title="Agregar fotos">+<input type="file" accept="image/*" multiple class="sr" data-c="edAdd"></label></div>
-    ${f ? `<div class="row">${i0(DR.sel) ? "" : `<button class="btn sm" type="button" data-a="edMain">Hacerla principal</button>`}<button class="btn sm" type="button" data-a="edRot">${ic("rotate")}Girar</button>${f.m ? `<span class="hdok" title="Foto en 4K mejorada">${ic("hd")}4K</span>` : `<button class="btn sm" type="button" data-a="edHD">${ic("hd")}Mejorar a 4K</button>`}<button class="btn sm" type="button" data-a="edAdj">Ajustar luz</button><a class="btn sm" href="${blob(f.orig?.w || f.o)}" target="_blank" rel="noopener">Original</a><button class="btn sm" type="button" data-a="edMove">Mover</button>${window.GH ? `<select class="inp sm fsel" data-c="edFondo" aria-label="Fondo de las fotos de esta pieza"><option value="">${(p.fotos || []).some(x => x.fondo) ? "Cambiar fondo…" : "Quitar fondo…"}</option>${Object.entries(FONDOS).map(([k, [t]]) => `<option value="${k}">Fondo ${t.toLowerCase()} (todas)</option>`).join("")}${(p.fotos || []).some(x => x.orig) ? `<option value="orig">Volver a las fotos originales</option>` : ""}</select>` : ""}<button class="btn sm" type="button" data-a="edDelF">${ic("trash")}</button></div>` : ""}
+    ${f ? `<div class="row">${i0(DR.sel) ? "" : `<button class="btn sm" type="button" data-a="edMain">Hacerla principal</button>`}<button class="btn sm" type="button" data-a="edRot">${ic("rotate")}Girar</button>${f.m ? `<span class="hdok" title="Foto en 4K mejorada">${ic("hd")}4K</span>` : `<button class="btn sm" type="button" data-a="edHD">${ic("hd")}Mejorar a 4K</button>`}<button class="btn sm" type="button" data-a="edAdj">Ajustar luz</button><a class="btn sm" href="${blob(f.orig?.w || f.o)}" target="_blank" rel="noopener">Original</a><button class="btn sm" type="button" data-a="edMove">Mover</button>${window.GH ? `<select class="inp sm fsel" data-c="edFondo" aria-label="Fondo de las fotos de esta pieza"><option value="">${(p.fotos || []).some(x => x.fondo) ? "Cambiar fondo…" : "Quitar fondo…"}</option>${Object.entries(FONDOS).map(([k, [t]]) => `<option value="${k}">Fondo ${t.toLowerCase()} (todas)</option>`).join("")}${(p.fotos || []).some(x => x.orig) ? `<option value="orig">Volver a las fotos originales</option>` : ""}</select>` : ""}${window.GH && f.fondo && f.orig ? `<button class="btn sm" type="button" data-a="edRec">${ic("brush")}Ajustar recorte</button>` : ""}<button class="btn sm" type="button" data-a="edDelF">${ic("trash")}</button></div>` : ""}
     ${DR.adj ? `<div class="adj">${[["b", "Brillo", .6, 1.6], ["c", "Contraste", .6, 1.6], ["s", "Color", 0, 2], ["k", "Calidez", -.3, .3]].map(([k, l, a, b]) => `<label>${l}<input type="range" min="${a}" max="${b}" step=".02" value="${DR.adj[k] ?? (k === "k" ? 0 : 1)}" data-i="adj" data-k="${k}"><output>${(+(DR.adj[k] ?? (k === "k" ? 0 : 1))).toFixed(2)}</output></label>`).join("")}<div class="row"><button class="btn sm" type="button" data-a="adjAuto">Mejora automática</button><button class="btn sm" type="button" data-a="adjReset">Original</button><button class="btn sm pri" type="button" data-a="adjOk">Aplicar a la foto</button></div><small class="mut">El archivo original se conserva sin tocar.</small></div>` : ""}
     ${p.fotoTip ? `<p class="mut" style="font-size:14px">Consejo de foto: ${esc(p.fotoTip)}</p>` : ""}
    </div>
@@ -1909,7 +1917,7 @@ async function aplicarFondo(mapa, estilo) {
     if (!k) return null;
     const r = mapa[k], orig = f.orig || {w: f.w, t: f.t, a: f.a, src: f.src};
     if (f.w !== orig.w && f.w !== r.w) borrar.push(f.w, f.t);
-    return {...f, o: r.w, w: r.w, t: r.t, a: r.a || f.a, hd: 1, fondo: estilo, orig};
+    return {...f, o: r.w, w: r.w, t: r.t, a: r.a || f.a, hd: 1, fondo: estilo, orig, ...(r.m ? {mk: r.m} : {})};
   };
   let n = 0;
   for (const p0 of [...ST.P.values()]) {
@@ -2463,6 +2471,26 @@ const A = {
   historia: () => { const p = ST.P.get(DR.ed?.id) || DR.ed; historias(p ? [p] : []); },
   fondoRe: async b => { await GH.fondoReintentar(b.dataset.id); refresh(); },
   fondoX: b => { GH.fondoDescartar(b.dataset.id); },
+  edRec: async () => {
+    const f = DR.ed.fotos[DR.sel];
+    if (!f?.fondo || !f.orig) { toast("Primero quítele el fondo a esta foto."); return; }
+    if (GH.fondoPendiente(f.orig.w)) { toast("GitHub todavía está trabajando en esta foto. En un momento se cambia sola; después la puede ajustar."); return; }
+    if (!f.mk) {
+      const otras = DR.ed.fotos.filter(x => x.fondo && x.orig && !x.mk);
+      if (!(await ask("Preparar el recorte", `Esta foto se recortó antes de que existiera el editor. GitHub tiene que prepararla (queda igual que ahora) en 1 a 3 minutos${otras.length > 1 ? `, junto con las otras ${otras.length - 1} fotos de esta pieza` : ""}. Después toque otra vez «Ajustar recorte».`, "Preparar", "Cancelar"))) return;
+      const por = {}; for (const x of otras) (por[x.fondo] = por[x.fondo] || []).push(x.orig.w);
+      for (const [est, ids] of Object.entries(por)) await pedirFondoDe(ids, est);
+      return;
+    }
+    await Recorte.abrir({foto: blob(f.orig.w), mascara: GH.pngURL(f.mk), estilo: f.fondo, guardar: async ({png, d, estilo, cambios}) => {
+      if (!cambios && estilo === f.fondo) return;
+      const e = png ? await GH.subirPNG(png) : null;
+      await GH.pedirFondo([f.orig.w], estilo, {[f.orig.w]: {m: f.mk, e, d: Math.round(d * 1e5) / 1e5}});
+      toast("Guardado. GitHub está aplicando el recorte en 4K; la foto se cambia sola en 1 a 3 minutos.");
+      refresh();
+    }});
+    edRender();
+  },
   edDelF: async () => { if (!(await ask("¿Quitar esta foto?", "Se quita de la pieza al guardar. El archivo se borra para liberar espacio.", "Quitar", "Cancelar"))) return; const f = DR.ed.fotos.splice(DR.sel, 1)[0]; DR.sel = 0; DR.dirty = true; DR.borrar = [...(DR.borrar || []), f.o, f.w, f.t, ...(f.orig ? [f.orig.w, f.orig.t] : [])]; edRender(); },
   edMove: async () => { const ops = [...ST.P.values()].filter(x => x.id !== DR.ed.id).sort((a, b) => a.n - b.n).map(x => [x.id, "N.° " + fmtN(x.n) + " · " + (x.nombre || "Sin nombre")]); ops.unshift(["__nueva", "Una pieza nueva"]); const to = await ask("Mover la foto a otra pieza", "", "Mover", "Cancelar", {label: "Pieza", options: ops}); if (!to) return; const f = DR.ed.fotos.splice(DR.sel, 1)[0]; DR.sel = 0; await edGuardar(); if (to === "__nueva") await crearPieza([f]); else { const q = clone(ST.P.get(to)); q.fotos = [...(q.fotos || []), f]; await savePieza(q, "Se agregó una foto movida desde la N.° " + fmtN(DR.ed.n)); } toast("Foto movida."); },
   edIA: async b => { const st = $("#ed-ia-st"); b.disabled = true; st.textContent = "Mirando las fotos… (puede tardar unos segundos)"; try { const r = await pedirIA(DR.ed); aplicarIA(DR.ed, r, true); DR.dirty = true; edRender(); toast("Listo. Revise los cambios y guarde."); } catch (e) { st.textContent = e?.code === "not_granted" ? "La IA no tiene permiso en esta vista." : e?.code === "rate_limited" ? "Límite de uso de la IA. Intente más tarde." : "No se pudo analizar (" + (e?.code || "error") + ")."; b.disabled = false; } },
@@ -2548,7 +2576,7 @@ const C = {
     const fotos = DR.ed?.fotos || []; if (!v || !fotos.length) return;
     if (v === "orig") {
       DR.borrar = [...(DR.borrar || []), ...fotos.filter(f => f.orig).flatMap(f => [f.w, f.t])];
-      DR.ed.fotos = fotos.map(f => { if (!f.orig) return f; const {orig, fondo, ...r} = f; return {...r, o: orig.w, w: orig.w, t: orig.t, a: orig.a || r.a}; });
+      DR.ed.fotos = fotos.map(f => { if (!f.orig) return f; const {orig, fondo, mk, ...r} = f; return {...r, o: orig.w, w: orig.w, t: orig.t, a: orig.a || r.a}; });
       DR.dirty = true; edRender(); toast("Volvieron las fotos originales. Guarde para aplicarlo."); return;
     }
     await pedirFondoDe(fotos.map(f => f.orig?.w || f.w), v);
@@ -2595,6 +2623,261 @@ if (window.GH) { Object.assign(A, GH.acciones || {}); GH.app = {ST, renderPublic
   db.doc("publico/ajustes").onSnapshot(d => { if (d.exists) Object.assign(ST.S, clone(d.data())); if (!d.metadata.fromCache) got.add("s"); fin(); }, () => {});
 })();
 }
+/* Raíces · «Ajustar recorte»: corregir a mano lo que el recorte automático quitó de más (o dejó de más).
+   Se pinta sobre la foto original: verde recupera, rojo borra. El borde se puede ajustar para toda la pieza.
+   Aquí solo se ve la vista previa; las pinceladas (un PNG liviano) y el ajuste del borde se mandan a GitHub,
+   que los aplica a la máscara guardada en resolución completa y vuelve a poner el fondo con la sombra. */
+window.Recorte = (() => {
+  "use strict";
+  const FONDO = {crema: ["#faf6ef", "#e4d8c6", "Crema"], blanco: ["#ffffff", "#eaeae7", "Blanco"], salvia: ["#d0d8c6", "#96a389", "Salvia"], bosque: ["#425647", "#19231d", "Bosque"]};
+  const MAXW = 2048;
+  const CSS = `
+.rec{position:fixed;inset:0;z-index:9000;background:#120b07;color:#f4e9dd;display:grid;grid-template-rows:auto 1fr auto;font:15px/1.35 'Archivo',system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+.rec-h{display:flex;align-items:center;gap:10px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));border-bottom:1px solid rgba(244,233,221,.12)}
+.rec-h b{flex:1;text-align:center;font-size:17px}
+.rec button{font:inherit;color:inherit;background:rgba(244,233,221,.08);border:1px solid rgba(244,233,221,.18);border-radius:12px;padding:7px 11px;min-height:40px;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.rec button:disabled{opacity:.4}
+.rec .rec-ok{background:#b3122e;border-color:#b3122e;color:#fff;font-weight:700;padding:9px 18px}
+.rec-v{position:relative;overflow:hidden;touch-action:none;background:#0b0705}
+.rec-v canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.rec-load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:#f4e9dd;background:#0b0705}
+.rec-zoom{position:absolute;right:10px;top:10px;display:flex;gap:6px}
+.rec-zoom button{background:rgba(18,11,7,.75);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);min-width:44px}
+.rec-cmp{position:absolute;left:10px;top:10px;background:rgba(18,11,7,.75)!important;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.rec-t{padding:8px 10px;padding-bottom:max(8px,env(safe-area-inset-bottom));display:grid;gap:7px;border-top:1px solid rgba(244,233,221,.12);max-height:40vh;overflow:auto;-webkit-overflow-scrolling:touch}
+.rec-seg{display:flex;gap:6px;flex-wrap:wrap}
+.rec-seg button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.rec-seg button[aria-pressed=true]{background:#f4e9dd;color:#1d120c;border-color:#f4e9dd;font-weight:700}
+.rec-seg i{width:14px;height:14px;border-radius:50%;display:inline-block;flex:none}
+.rec-sl{display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:8px}
+.rec-sl input{width:100%;accent-color:#e0a050;min-height:28px}
+.rec-sl small{opacity:.7;font-size:12.5px}
+.rec-sl output{min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums;opacity:.85}
+.rec-row{display:flex;gap:6px;flex-wrap:wrap}
+.rec-row button{flex:1}
+.rec-fon{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.rec-fon button{display:flex;align-items:center;gap:7px;padding:7px 11px;min-height:38px}
+.rec-fon button[aria-pressed=true]{border-color:#e0a050;box-shadow:0 0 0 2px #e0a050 inset}
+.rec-fon i{width:18px;height:18px;border-radius:50%;display:inline-block;border:1px solid rgba(0,0,0,.25)}
+.rec-tip{margin:0;font-size:13.5px;opacity:.75}
+@media (min-width:900px){.rec{grid-template-columns:1fr 360px;grid-template-rows:auto 1fr}.rec-h{grid-column:1/3}.rec-t{border-top:0;border-left:1px solid rgba(244,233,221,.12);max-height:none;align-content:start}}
+`;
+  let S = null;
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+  const $ = (s, r) => r.querySelector(s);
+
+  function erfc(x) { // Abramowitz y Stegun 7.1.26
+    const z = Math.abs(x), t = 1 / (1 + .3275911 * z);
+    const r = t * (.254829592 + t * (-.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-z * z);
+    return x >= 0 ? r : 2 - r;
+  }
+  // desenfoque gaussiano aproximado con tres pasadas de caja
+  function cajas(sigma, n = 3) { const wI = Math.floor(Math.sqrt(12 * sigma * sigma / n + 1)); const wl = wI % 2 ? wI : wI - 1, wu = wl + 2; const m = Math.round((12 * sigma * sigma - n * wl * wl - 4 * n * wl - 3 * n) / (-4 * wl - 4)); return Array.from({length: n}, (_, i) => (i < m ? wl : wu) >> 1); }
+  function cajaH(a, b, w, h, r) { const k = 1 / (r + r + 1), c = x => x < 0 ? 0 : x >= w ? w - 1 : x; for (let y = 0; y < h; y++) { const o = y * w; let acc = 0; for (let x = -r - 1; x < r; x++) acc += a[o + c(x)]; for (let x = 0; x < w; x++) { acc += a[o + c(x + r)] - a[o + c(x - r - 1)]; b[o + x] = acc * k; } } }
+  function cajaV(a, b, w, h, r) { const k = 1 / (r + r + 1), c = y => (y < 0 ? 0 : y >= h ? h - 1 : y) * w; for (let x = 0; x < w; x++) { let acc = 0; for (let y = -r - 1; y < r; y++) acc += a[c(y) + x]; for (let y = 0; y < h; y++) { acc += a[c(y + r) + x] - a[c(y - r - 1) + x]; b[y * w + x] = acc * k; } } }
+  function gauss(src, w, h, sigma) { const a = Float32Array.from(src), b = new Float32Array(a.length); for (const r of cajas(sigma)) { if (r < 1) continue; cajaH(a, b, w, h, r); cajaV(b, a, w, h, r); } return a; }
+  // igual que ajustar_borde() en .github/raices-fondos/fondos.py
+  function ajustarBorde(base, w, h, d) {
+    if (!d) return base;
+    const s = Math.abs(d) * .7 + 1, b = gauss(base, w, h, s), th = .5 * erfc(d / s / Math.SQRT2), out = new Float32Array(b.length);
+    for (let i = 0; i < b.length; i++) { const x = clamp((b[i] - (th - .08)) / .16, 0, 1); out[i] = x * x * (3 - 2 * x); }
+    return out;
+  }
+
+  async function bitmap(src) {
+    const b = src instanceof Blob ? src : await (await fetch(src)).blob();
+    if (window.createImageBitmap) { try { return await createImageBitmap(b); } catch (e) {} }
+    const u = URL.createObjectURL(b), im = new Image(); im.src = u; await im.decode(); return im;
+  }
+  const lienzo = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+
+  function html(estilo) {
+    return `<div class="rec" role="dialog" aria-modal="true" aria-label="Ajustar recorte">
+ <header class="rec-h"><button type="button" data-r="cerrar">Cancelar</button><b>Ajustar recorte</b><button type="button" class="rec-ok" data-r="guardar" disabled>Guardar</button></header>
+ <div class="rec-v"><canvas></canvas><div class="rec-load">Abriendo la foto…</div>
+  <button type="button" class="rec-cmp" data-r="comparar">Ver original</button>
+  <div class="rec-zoom"><button type="button" data-r="zmenos" aria-label="Alejar">−</button><button type="button" data-r="zfit">Toda</button><button type="button" data-r="zmas" aria-label="Acercar">+</button></div>
+ </div>
+ <div class="rec-t">
+  <div class="rec-seg" role="group" aria-label="Herramienta">
+   <button type="button" data-h="recuperar" aria-pressed="true"><i style="background:#2fb36b"></i>Recuperar</button>
+   <button type="button" data-h="borrar" aria-pressed="false"><i style="background:#e0344b"></i>Borrar</button>
+   <button type="button" data-h="mover" aria-pressed="false">✋ Mover</button>
+  </div>
+  <label class="rec-sl"><span>Pincel</span><span></span><input type="range" min="8" max="160" step="1" value="44" data-s="pincel"><output></output></label>
+  <label class="rec-sl"><span>Borde</span><small>más justo</small><input type="range" min="-14" max="14" step="1" value="0" data-s="borde"><small>más holgado</small></label>
+  <div class="rec-row"><button type="button" data-r="deshacer" disabled>↶ Deshacer</button><button type="button" data-r="rehacer" disabled>↷ Rehacer</button><button type="button" data-r="reset" disabled>Como estaba</button></div>
+  <div class="rec-seg" role="group" aria-label="Vista"><button type="button" data-v="marcas" aria-pressed="true">Ver lo que se quita</button><button type="button" data-v="resultado" aria-pressed="false">Ver con el fondo</button></div>
+  <div class="rec-fon" role="group" aria-label="Fondo"><span>Fondo:</span>${Object.entries(FONDO).map(([k, [c0, c1, t]]) => `<button type="button" data-f="${k}" aria-pressed="${k === estilo}"><i style="background:radial-gradient(circle,${c0},${c1})"></i>${t}</button>`).join("")}</div>
+  <p class="rec-tip">Lo rojo es lo que se quita. Con <b>Recuperar</b> pinte encima de lo que se borró de más; con <b>Borrar</b>, lo que sobra. Use dos dedos para acercar y moverse. Al guardar, GitHub lo aplica en 4K con la sombra, en 1 a 3 minutos.</p>
+ </div>
+</div>`;
+  }
+
+  /* abrir({foto, mascara, estilo, guardar}) -> promesa que termina al cerrar. guardar({png, d, estilo}) sube y pide el cambio. */
+  async function abrir(o) {
+    if (S) return;
+    if (!document.getElementById("rec-css")) { const st = document.createElement("style"); st.id = "rec-css"; st.textContent = CSS; document.head.appendChild(st); }
+    const root = document.createElement("div"); root.innerHTML = html(FONDO[o.estilo] ? o.estilo : "crema"); const el = root.firstElementChild; document.body.appendChild(el);
+    const prevOverflow = document.body.style.overflow; document.body.style.overflow = "hidden";
+    let fin; const cerrado = new Promise(r => fin = r);
+    S = {el, o, estilo: FONDO[o.estilo] ? o.estilo : "crema", herr: "recuperar", vista: "marcas", pincel: 44, borde: 0, trazos: [], rehacer: [], z: 1, ox: 0, oy: 0, punteros: new Map(), comparar: false, cursor: null};
+    const cv = $("canvas", el), vista = $(".rec-v", el), load = $(".rec-load", el);
+    const salir = () => { removeEventListener("resize", medir); el.remove(); document.body.style.overflow = prevOverflow; S = null; fin(); };
+    try {
+      const [img, mk] = await Promise.all([bitmap(o.foto), bitmap(o.mascara)]);
+      const k = Math.min(1, MAXW / Math.max(img.width, img.height)), W = Math.round(img.width * k), H = Math.round(img.height * k);
+      const foto = lienzo(W, H); foto.getContext("2d").drawImage(img, 0, 0, W, H);
+      const mc = lienzo(W, H), mx = mc.getContext("2d", {willReadFrequently: true}); mx.imageSmoothingQuality = "high"; mx.drawImage(mk, 0, 0, W, H);
+      const md = mx.getImageData(0, 0, W, H).data, base = new Float32Array(W * H);
+      for (let i = 0; i < base.length; i++) base[i] = md[i * 4] / 255;
+      img.close?.(); mk.close?.();
+      Object.assign(S, {W, H, foto, base, adj: base, ed: lienzo(W, H), al: lienzo(W, H), rojo: lienzo(W, H), res: lienzo(W, H)});
+      S.ex = S.ed.getContext("2d", {willReadFrequently: true});
+      load.remove(); $("[data-r=guardar]", el).disabled = false;
+    } catch (e) {
+      load.textContent = "No se pudo abrir la foto o su recorte. Revise la conexión e intente de nuevo.";
+      $("[data-r=cerrar]", el).onclick = salir; return cerrado;
+    }
+    const ctx = cv.getContext("2d");
+    let dpr = 1, VW = 0, VH = 0;
+    function medir() { const r = vista.getBoundingClientRect(); dpr = Math.min(2, window.devicePixelRatio || 1); VW = r.width; VH = r.height; cv.width = Math.round(VW * dpr); cv.height = Math.round(VH * dpr); pintar(); }
+    function encuadrar() { const r = vista.getBoundingClientRect(); const z = Math.min(r.width / S.W, r.height / S.H) * .94; S.z = z; S.ox = (r.width - S.W * z) / 2; S.oy = (r.height - S.H * z) / 2; }
+
+    /* recalcular la máscara (y las capas que se ven) dentro de un rectángulo */
+    function actualizar(x0 = 0, y0 = 0, x1 = S.W, y1 = S.H) {
+      x0 = clamp(Math.floor(x0), 0, S.W); y0 = clamp(Math.floor(y0), 0, S.H); x1 = clamp(Math.ceil(x1), 0, S.W); y1 = clamp(Math.ceil(y1), 0, S.H);
+      const w = x1 - x0, h = y1 - y0; if (w < 1 || h < 1) return;
+      const ed = S.ex.getImageData(x0, y0, w, h).data, A = new ImageData(w, h), R = new ImageData(w, h), a = A.data, r = R.data;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x, j = (y + y0) * S.W + x + x0, e = ed[i * 4 + 3] / 255, m = S.adj[j] * (1 - e) + ed[i * 4] / 255 * e;
+        a[i * 4 + 3] = m * 255 + .5;
+        r[i * 4] = 232; r[i * 4 + 1] = 38; r[i * 4 + 2] = 62; r[i * 4 + 3] = (1 - m) * 150 + .5;
+      }
+      S.al.getContext("2d").putImageData(A, x0, y0); S.rojo.getContext("2d").putImageData(R, x0, y0);
+      const c = S.res.getContext("2d"); c.save(); c.beginPath(); c.rect(x0, y0, w, h); c.clip(); c.clearRect(x0, y0, w, h); c.drawImage(S.foto, 0, 0); c.globalCompositeOperation = "destination-in"; c.drawImage(S.al, 0, 0); c.restore();
+    }
+    let pend = null, raf = 0;
+    function marcar(x0, y0, x1, y1) { pend = pend ? [Math.min(pend[0], x0), Math.min(pend[1], y0), Math.max(pend[2], x1), Math.max(pend[3], y1)] : [x0, y0, x1, y1]; if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (pend) { actualizar(...pend); pend = null; } pintar(); }); }
+
+    function pintar() {
+      if (!S) return;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+      const res = S.vista === "resultado" && !S.comparar;
+      if (res) { const [c0, c1] = FONDO[S.estilo], g = ctx.createRadialGradient(cv.width / 2, cv.height * .45, 0, cv.width / 2, cv.height * .45, Math.hypot(cv.width, cv.height) * .62); g.addColorStop(0, c0); g.addColorStop(1, c1); ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height); }
+      ctx.setTransform(dpr * S.z, 0, 0, dpr * S.z, dpr * S.ox, dpr * S.oy);
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = S.z < 1 ? "high" : "low";
+      if (S.comparar) ctx.drawImage(S.foto, 0, 0);
+      else if (res) ctx.drawImage(S.res, 0, 0);
+      else { ctx.drawImage(S.foto, 0, 0); ctx.drawImage(S.rojo, 0, 0); }
+      if (S.cursor && S.herr !== "mover") {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const [x, y] = S.cursor; ctx.beginPath(); ctx.arc(x, y, S.pincel / 2, 0, Math.PI * 2);
+        ctx.lineWidth = 2.5; ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.stroke(); ctx.lineWidth = 1.5; ctx.strokeStyle = S.herr === "recuperar" ? "#5fe39a" : "#ff6b7d"; ctx.stroke();
+      }
+    }
+
+    /* pinceladas */
+    const aImagen = (px, py) => [(px - S.ox) / S.z, (py - S.oy) / S.z];
+    function trazar(t, desde = 0) {
+      const c = S.ex; c.save(); c.globalCompositeOperation = "source-over"; c.lineCap = c.lineJoin = "round";
+      c.strokeStyle = c.fillStyle = t.modo === "recuperar" ? "#fff" : "#000"; c.lineWidth = t.r * 2;
+      const p = t.pts;
+      if (p.length === 1) { c.beginPath(); c.arc(p[0][0], p[0][1], t.r, 0, Math.PI * 2); c.fill(); }
+      if (p.length > 1) { c.beginPath(); c.moveTo(...p[Math.max(0, desde - 1)]); for (let i = Math.max(1, desde); i < p.length; i++) c.lineTo(...p[i]); c.stroke(); }
+      c.restore();
+    }
+    function repintarTodo() { S.ex.clearRect(0, 0, S.W, S.H); for (const t of S.trazos) trazar(t); actualizar(); pintar(); botones(); }
+    function botones() {
+      $("[data-r=deshacer]", el).disabled = !S.trazos.length; $("[data-r=rehacer]", el).disabled = !S.rehacer.length;
+      $("[data-r=reset]", el).disabled = !S.trazos.length && !S.borde;
+    }
+    let trazo = null, gesto = null;
+    const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    cv.addEventListener("pointerdown", e => {
+      cv.setPointerCapture?.(e.pointerId); S.punteros.set(e.pointerId, pos(e));
+      if (S.punteros.size === 2) {
+        if (trazo) { S.trazos.pop(); trazo = null; repintarTodo(); }
+        const [a, b] = [...S.punteros.values()]; gesto = {d: Math.hypot(a[0] - b[0], a[1] - b[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], z: S.z, ox: S.ox, oy: S.oy};
+        return;
+      }
+      if (S.punteros.size > 2) return;
+      const [px, py] = pos(e); S.cursor = e.pointerType === "mouse" ? [px, py] : null;
+      if (S.herr === "mover" || e.button === 1 || e.button === 2) { gesto = {pan: [px, py], ox: S.ox, oy: S.oy}; return; }
+      const [x, y] = aImagen(px, py);
+      trazo = {modo: S.herr, r: Math.max(.6, S.pincel / 2 / S.z), pts: [[x, y]]}; S.trazos.push(trazo); S.rehacer = [];
+      trazar(trazo); marcar(x - trazo.r - 2, y - trazo.r - 2, x + trazo.r + 2, y + trazo.r + 2); botones();
+    });
+    cv.addEventListener("pointermove", e => {
+      const p = pos(e);
+      if (e.pointerType === "mouse") { S.cursor = p; if (!trazo && !gesto) { pintar(); } }
+      if (!S.punteros.has(e.pointerId)) return;
+      S.punteros.set(e.pointerId, p);
+      if (gesto && gesto.d && S.punteros.size >= 2) {
+        const [a, b] = [...S.punteros.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        const z = clamp(gesto.z * d / gesto.d, .05, 40), k = z / gesto.z;
+        S.z = z; S.ox = m[0] - (gesto.m[0] - gesto.ox) * k; S.oy = m[1] - (gesto.m[1] - gesto.oy) * k; pintar(); return;
+      }
+      if (gesto && gesto.pan) { S.ox = gesto.ox + p[0] - gesto.pan[0]; S.oy = gesto.oy + p[1] - gesto.pan[1]; pintar(); return; }
+      if (!trazo) return;
+      const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e], n0 = trazo.pts.length;
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      const l = trazo.pts[n0 - 1]; x0 = x1 = l[0]; y0 = y1 = l[1];
+      for (const ev of evs) { const [x, y] = aImagen(...pos(ev)); trazo.pts.push([x, y]); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+      trazar(trazo, n0); const r = trazo.r + 2; marcar(x0 - r, y0 - r, x1 + r, y1 + r);
+    });
+    const soltar = e => {
+      S && S.punteros.delete(e.pointerId);
+      if (!S) return;
+      if (S.punteros.size < 2 && gesto && gesto.d) gesto = null;
+      if (!S.punteros.size) { gesto = null; trazo = null; botones(); }
+    };
+    cv.addEventListener("pointerup", soltar); cv.addEventListener("pointercancel", soltar);
+    cv.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { S.cursor = null; pintar(); } });
+    cv.addEventListener("contextmenu", e => e.preventDefault());
+    cv.addEventListener("wheel", e => { e.preventDefault(); const [px, py] = pos(e), k = Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0015)), z = clamp(S.z * k, .05, 40); S.ox = px - (px - S.ox) * z / S.z; S.oy = py - (py - S.oy) * z / S.z; S.z = z; pintar(); }, {passive: false});
+    const zoom = k => { const z = clamp(S.z * k, .05, 40); S.ox = VW / 2 - (VW / 2 - S.ox) * z / S.z; S.oy = VH / 2 - (VH / 2 - S.oy) * z / S.z; S.z = z; pintar(); };
+
+    /* controles */
+    const outP = $("[data-s=pincel]", el).nextElementSibling; outP.textContent = S.pincel;
+    let tBorde = 0;
+    el.addEventListener("input", e => {
+      const s = e.target.dataset.s; if (!s) return;
+      if (s === "pincel") { S.pincel = +e.target.value; outP.textContent = S.pincel; S.cursor = [VW / 2, VH / 2]; pintar(); clearTimeout(tBorde); tBorde = setTimeout(() => { S.cursor = null; pintar(); }, 700); }
+      if (s === "borde") { S.borde = +e.target.value; clearTimeout(tBorde); tBorde = setTimeout(() => { S.adj = ajustarBorde(S.base, S.W, S.H, S.borde); actualizar(); pintar(); botones(); }, 90); }
+    });
+    const pulsar = (sel, attr, v) => el.querySelectorAll(sel).forEach(b => b.setAttribute("aria-pressed", String(b.dataset[attr] === v)));
+    async function guardar(b) {
+      b.disabled = true; b.textContent = "Guardando…";
+      try {
+        const png = S.trazos.length ? await new Promise((res, rej) => S.ed.toBlob(x => x ? res(x) : rej(new Error("No se pudo preparar el recorte.")), "image/png")) : null;
+        await o.guardar({png, d: S.borde / S.W, estilo: S.estilo, cambios: !!(png || S.borde)});
+        salir();
+      } catch (e) { b.disabled = false; b.textContent = "Guardar"; alert(e?.message || "No se pudo guardar. Revise la conexión e intente de nuevo."); }
+    }
+    el.addEventListener("click", async e => {
+      const b = e.target.closest("button"); if (!b || !S) return;
+      if (b.dataset.h) { S.herr = b.dataset.h; pulsar("[data-h]", "h", S.herr); return; }
+      if (b.dataset.v) { S.vista = b.dataset.v; pulsar("[data-v]", "v", S.vista); pintar(); return; }
+      if (b.dataset.f) { S.estilo = b.dataset.f; pulsar("[data-f]", "f", S.estilo); S.vista = "resultado"; pulsar("[data-v]", "v", S.vista); pintar(); return; }
+      const r = b.dataset.r;
+      if (r === "cerrar") { if ((S.trazos.length || S.borde) && !confirm("¿Salir sin guardar los cambios del recorte?")) return; salir(); }
+      else if (r === "guardar") guardar(b);
+      else if (r === "zmas") zoom(1.5); else if (r === "zmenos") zoom(1 / 1.5); else if (r === "zfit") { encuadrar(); pintar(); }
+      else if (r === "deshacer" && S.trazos.length) { S.rehacer.push(S.trazos.pop()); repintarTodo(); }
+      else if (r === "rehacer" && S.rehacer.length) { S.trazos.push(S.rehacer.pop()); repintarTodo(); }
+      else if (r === "reset") { S.trazos = []; S.rehacer = []; S.borde = 0; $("[data-s=borde]", el).value = 0; S.adj = S.base; repintarTodo(); }
+    });
+    // «Ver original»: mientras se mantiene apretado
+    const cmp = $("[data-r=comparar]", el);
+    const ver = v => e => { e.preventDefault(); S.comparar = v; pintar(); };
+    cmp.addEventListener("pointerdown", ver(true)); cmp.addEventListener("pointerup", ver(false)); cmp.addEventListener("pointerleave", ver(false)); cmp.addEventListener("pointercancel", ver(false));
+    addEventListener("resize", medir);
+    actualizar(); medir(); encuadrar(); pintar(); botones();
+    return cerrado;
+  }
+  return {abrir, _ajustarBorde: ajustarBorde};
+})();
 </script>
 </body>
 </html>
