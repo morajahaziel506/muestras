@@ -695,7 +695,9 @@ window.GH = (() => {
 
   /* ---------- publicar el catálogo (rama principal, la que ve la gente) ---------- */
   async function publicar(snap) {
-    clearTimeout(guardT); await guardar();
+    // primero termina de guardar en la rama de datos (espera si está a medias)
+    clearTimeout(guardT);
+    for (let i = 0; i < 8; i++) { await guardar(); if (!G.dirty.size && !G.pend.length && !G.saving) break; await espera(1500); }
     if (G.dirty.size || G.pend.length) throw {message: G.error || "Primero hay que terminar de guardar."};
     const usadas = new Set();
     for (const p of snap.piezas || []) for (const f of p.fotos || []) { if (f.w) usadas.add(f.w); if (f.t) usadas.add(f.t); }
@@ -1353,14 +1355,20 @@ function pendientes() {
   if (stab(a.pub) !== stab(b.pub || {})) n++;
   return n;
 }
-async function publicar() {
+async function publicar(solo) {
   if (!ST.art) { toast("Desde esta vista no se puede publicar. Abra el CRM en claude.ai."); return; }
   if (ST.publishing) return;
   if (window.GH) {
     ST.publishing = true; renderPubSt();
     const s = {v: 1, t: Date.now(), ...snapOf()};
-    try { await GH.publicar(s); ST.snap = s; toast("Catálogo publicado. En 1 o 2 minutos se ve en el enlace."); }
-    catch (e) { toast("No se pudo publicar: " + (e?.message || "error")); }
+    try {
+      await GH.publicar(s); ST.snap = s; ST.pubError = ""; ST.pubUlt = Date.now();
+      toast(solo ? "Catálogo actualizado: los cambios ya van saliendo en el enlace." : "Catálogo publicado. En 1 o 2 minutos se ve en el enlace.");
+    } catch (e) {
+      ST.pubError = e?.message || "error";
+      if (!solo) toast("No se pudo publicar: " + ST.pubError);
+      ST.lastAct = Date.now() + 11000; // espera unos 15 segundos antes de volver a intentar
+    }
     ST.publishing = false; renderPubSt(); return;
   }
   ST.publishing = true; renderPubSt();
@@ -1475,10 +1483,20 @@ async function arrancarAdmin() {
 }
 function autoPublicar() {
   renderPubSt();
-  if (!ST.S.autoPub || !ST.art || !ST.acted || ST.publishing || !ST.allReady) return;
+  if (!ST.S.autoPub || !ST.art || ST.publishing || !ST.allReady) return;
+  if (window.GH) {
+    // En GitHub solo entra la dueña: cada cambio guardado se publica a los pocos segundos,
+    // aunque tenga una pieza abierta (lo que aún no guardó en esa pieza no se publica).
+    if (ST.up || ST.iaRun || (DR.dirty && !$("#drawer")?.hidden) || Date.now() - (ST.lastAct || 0) < 4000) return;
+    if (Date.now() - (ST.pubUlt || 0) < 40000) return; // como mucho una publicación cada 40 s (GitHub Pages limita las actualizaciones)
+    if (pendientes()) publicar(true);
+    return;
+  }
+  if (!ST.acted) return;
   if (ST.up || ST.iaRun || !$("#drawer")?.hidden || $("dialog[open]") || Date.now() - ST.lastAct < 30000) return;
   if (pendientes()) publicar();
 }
+addEventListener("visibilitychange", () => { if (document.hidden && window.GH && ST.S.autoPub && ST.allReady && !ST.publishing && !ST.up && pendientes()) publicar(true); });
 
 /* ---------- enrutador y marco del CRM ---------- */
 function route() {
@@ -1515,7 +1533,7 @@ function renderPubSt() {
   const n = pendientes();
   const mj = ST.mejorando ? `<b>Mejorando fotos a 4K</b><span>${esc(ST.mejP || "Empezando…")}</span>` : "";
   if (mj) { el.innerHTML = mj; return; }
-  el.innerHTML = ST.publishing ? `<b>Publicando el catálogo…</b><span>${window.GH ? "Subiendo a GitHub…" : "La página se recargará sola."}</span>` : n ? `<b>${n} ${n === 1 ? "cambio" : "cambios"} sin publicar</b><span>${ST.S.autoPub ? "Se publican solos cuando deje de usar el CRM 30 segundos." : "La publicación automática está apagada."}</span>${ST.art ? `<button class="btn sm pri" type="button" data-a="publicar">Publicar ahora</button>` : ""}` : `<b>Catálogo público al día</b><span>${(ST.snap.piezas || []).length} piezas publicadas.</span>`;
+  el.innerHTML = ST.publishing ? `<b>Publicando el catálogo…</b><span>${window.GH ? "Subiendo a GitHub…" : "La página se recargará sola."}</span>` : n ? `<b>${n} ${n === 1 ? "cambio" : "cambios"} sin publicar</b><span>${ST.S.autoPub ? (window.GH ? (ST.pubError ? "No se pudo publicar: " + esc(ST.pubError) + ". Se vuelve a intentar sola." : "Se publican solos en unos segundos.") : "Se publican solos cuando deje de usar el CRM 30 segundos.") : "La publicación automática está apagada."}</span>${ST.art ? `<button class="btn sm pri" type="button" data-a="publicar">Publicar ahora</button>` : ""}` : `<b>Catálogo público al día</b><span>${(ST.snap.piezas || []).length} piezas publicadas.</span>`;
 }
 
 /* ---------- vistas ---------- */
@@ -1852,6 +1870,7 @@ async function mejorarTodas() {
   const lista = [...ST.P.values()].filter(p => (p.fotos || []).some(f => !f.m)), tot = lista.reduce((a, p) => a + p.fotos.filter(f => !f.m).length, 0);
   if (!tot) { toast("Todas las fotos ya están en 4K."); return; }
   ST.mejorando = true; ST.up++; let n = 0;
+  try {
   toast(`Mejorando ${tot} ${tot === 1 ? "foto" : "fotos"} a 4K. Puede seguir trabajando.`);
   for (const p0 of lista) {
     const p = clone(ST.P.get(p0.id) || p0), viejos = [];
@@ -1863,7 +1882,8 @@ async function mejorarTodas() {
     const usados = JSON.stringify(p.fotos);
     for (const id of viejos) if (id && !usados.includes(id)) ST.assets.delete(id).catch(() => {});
   }
-  ST.up--; ST.mejorando = false; ST.mejP = ""; toast(n + (n === 1 ? " foto mejorada" : " fotos mejoradas") + " a 4K."); refresh();
+  } finally { ST.up--; ST.mejorando = false; }
+  ST.mejorando = false; ST.mejP = ""; toast(n + (n === 1 ? " foto mejorada" : " fotos mejoradas") + " a 4K."); refresh();
 }
 
 /* ---------- crear piezas e IA ---------- */
