@@ -455,6 +455,32 @@ dialog.tj-dlg{width:min(860px,96vw)}
   body.imprimiendo>#tj-hojas{display:block!important}
 }
 
+/* ---------- Liquidación Navideña ---------- */
+.liqban{background:linear-gradient(90deg,#8e1325,#b31b34 50%,#8e1325);color:#fff;border-bottom:1px solid rgba(255,255,255,.15)}
+.liqban .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 18px;padding-top:11px;padding-bottom:11px;text-align:center}
+.liqban b{font:600 19px/1.25 var(--ser);letter-spacing:.01em}
+.liqban span{font-size:14.5px;color:#ffe3c9}
+.frame .pct{position:absolute;right:12px;top:12px;z-index:2;background:#c8102e;color:#fff;font:700 18px/1 var(--san);padding:9px 12px;border-radius:999px;transform:rotate(6deg);box-shadow:0 6px 16px rgba(0,0,0,.35);font-variant-numeric:lining-nums}
+.frame .sello-v{position:absolute;left:50%;top:50%;z-index:3;transform:translate(-50%,-50%) rotate(-14deg);border:5px solid #c8102e;color:#c8102e;background:rgba(255,248,240,.9);font:800 34px/1 var(--san);letter-spacing:.12em;padding:10px 18px 8px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.cc.vend .frame img{filter:grayscale(1) brightness(.75)}
+.cc.vend h3,.cc.vend p{opacity:.65}
+.frame .pct~.nf{top:60px}
+.hcap .was{text-decoration:line-through;opacity:.7;margin-right:8px}
+.hcap .now{color:#ffd36b;font-weight:700}
+.prc .was{font:500 .72em var(--san);color:#bfa992;text-decoration:line-through;text-decoration-thickness:2px;margin-right:10px}
+.prc .now{color:#ffd36b;font-size:1.3em}
+.cc .prc.liqp{font-size:27px}
+.lbtx .prc .now{color:#b31b34}
+.lbtx .prc .was{color:#8a776a}
+.lbliq{font-weight:700;color:#b31b34;margin:4px 0 10px}
+.pentrega{background:#24160e;border-top:1px solid rgba(244,233,221,.12)}
+.pentrega p{margin:0;padding:22px 0;text-align:center;font-size:16px;line-height:1.5;color:#f4e9dd}
+.liqed{margin-top:12px;padding-top:12px;border-top:1px dashed rgba(244,233,221,.3)}
+.liqed .sub b{color:#ffd36b}
+.liqc{color:#b31b34;font-weight:700}
+.liqini{background:#fff1f1;border:1px solid #f2c3c9;color:#7a1020;border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:15px}
+.liqini a{color:#7a1020;font-weight:600}
+
 .gh-login{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg)}
 .gh-login .card{width:min(460px,100%)}
 .gh-logo{font-family:var(--ser, "Cormorant Garamond", serif);font-size:38px;letter-spacing:.14em;margin-bottom:6px}
@@ -1146,8 +1172,9 @@ const P_COL = {"Por llamar": "var(--e-borrador)", "Mensaje enviado": "var(--e-co
 const FAC = [["tamano", "Tamaño", .25], ["complejidad", "Forma y complejidad", .3], ["acabado", "Acabado", .15], ["veta", "Belleza de la raíz", .2], ["rareza", "Rareza", .1]];
 const DEF = {wa: "62231411", ig: "r_raices_cr", sinpe: "62231411", com: 30, tc: 505, url: "", mostrarVendidas: true,
   bandas: {mini: [40000, 70000], clasica: [100000, 150000], maestra: [200000, 300000], coleccion: [350000, 600000]},
-  tarifa: 5000, autoPub: true, autoIA: true, pubDirecto: true, mejorar: true, fondo: ""};
-const PUBKEYS = ["wa", "ig", "com", "tc", "url", "mostrarVendidas", "bandas"];
+  tarifa: 5000, autoPub: true, autoIA: true, pubDirecto: true, mejorar: true, fondo: "",
+  liq: {on: true, fin: "2026-12-20", fuera: [2, 5, 8]}};
+const PUBKEYS = ["wa", "ig", "com", "tc", "url", "mostrarVendidas", "bandas", "liq"];
 
 const ST = {snap: {}, admin: false, db: null, assets: null, sample: null, art: null,
   P: new Map(), L: new Map(), C: new Map(), B: new Map(), CAT: new Map(), PRO: new Map(), VIS: new Map(), recientes: [], trkSeen: new Set(),
@@ -1201,9 +1228,10 @@ function fitC(p, c) {
 
 /* ---------- textos públicos ---------- */
 const T = {
-  es: {cat: "Catálogo", casas: "Casas Raíces", h1: "Chorreadores tallados en raíces de café", intro: "Piezas únicas, hechas a mano en la Zona de Los Santos, Costa Rica. Sirven para chorrear todos los días y no existe otra igual en el mundo.", when: "Catálogo al día", todas: "Todas", coleccion: "Colección", maestra: "Maestras", clasica: "Clásicas", mini: "Mini", disp: "Disponibles", dest: "Pieza destacada", ver: "Ver pieza", trk: "Si abre este catálogo con su cuenta de Claude, contamos de forma anónima qué piezas mira, para saber cuáles gustan más.", pieza: "pieza", piezas: "piezas", gana: "Un local aliado gana", pedir: "Pedir esta pieza", fotos: "fotos", ch: n => n + (n === 1 ? " chorreador" : " chorreadores"), vacio: "Pronto publicamos las piezas de esta colección. Escríbanos y le mandamos fotos de las disponibles.", en: "En exhibición en", msg: (n, nom) => `Hola Raíces, me interesa la pieza N.° ${n} (${nom}).`, hola: "Hola Raíces, quiero información sobre sus piezas.", escribir: "Escribir a Raíces", propPara: "Propuesta para", propEsc: "Piezas escogidas para su local", propNo: "Esta propuesta ya no está disponible. Estas son las piezas de hoy.", quiero: "Quiero esta pieza en mi local", verCat: "Ver todo el catálogo"},
-  en: {cat: "Catalog", casas: "Raíces Houses", h1: "Pour-over stands carved from coffee roots", intro: "One-of-a-kind pieces, handmade in Los Santos, Costa Rica. Made for brewing every day, and there is no other like it in the world.", when: "Updated catalog", todas: "All", coleccion: "Collector", maestra: "Master", clasica: "Classic", mini: "Mini", disp: "Available", dest: "Featured piece", ver: "See piece", trk: "If you open this catalog with your Claude account, we anonymously count which pieces you view, to learn which ones people like most.", pieza: "piece", piezas: "pieces", gana: "A partner venue earns", pedir: "Ask for this piece", fotos: "photos", ch: n => n + (n === 1 ? " brewer" : " brewers"), vacio: "New pieces coming soon. Message us and we will send photos of what is available.", en: "On display at", msg: (n, nom) => `Hello Raíces, I am interested in piece No. ${n} (${nom}).`, hola: "Hello Raíces, I would like information about your pieces.", escribir: "Message Raíces", propPara: "Proposal for", propEsc: "Pieces chosen for your venue", propNo: "This proposal is no longer available. These are today's pieces.", quiero: "I want this piece for my venue", verCat: "See the whole catalog"}
+  es: {laQuiero: "La quiero", vendido: "VENDIDO", liqCorto: "Liquidación Navideña", cat: "Catálogo", casas: "Casas Raíces", h1: "Chorreadores tallados en raíces de café", intro: "Piezas únicas, hechas a mano en la Zona de Los Santos, Costa Rica. Sirven para chorrear todos los días y no existe otra igual en el mundo.", when: "Catálogo al día", todas: "Todas", coleccion: "Colección", maestra: "Maestras", clasica: "Clásicas", mini: "Mini", disp: "Disponibles", dest: "Pieza destacada", ver: "Ver pieza", trk: "Si abre este catálogo con su cuenta de Claude, contamos de forma anónima qué piezas mira, para saber cuáles gustan más.", pieza: "pieza", piezas: "piezas", gana: "Un local aliado gana", pedir: "Pedir esta pieza", fotos: "fotos", ch: n => n + (n === 1 ? " chorreador" : " chorreadores"), vacio: "Pronto publicamos las piezas de esta colección. Escríbanos y le mandamos fotos de las disponibles.", en: "En exhibición en", msg: (n, nom) => `Hola Raíces, me interesa la pieza N.° ${n} (${nom}).`, hola: "Hola Raíces, quiero información sobre sus piezas.", escribir: "Escribir a Raíces", propPara: "Propuesta para", propEsc: "Piezas escogidas para su local", propNo: "Esta propuesta ya no está disponible. Estas son las piezas de hoy.", quiero: "Quiero esta pieza en mi local", verCat: "Ver todo el catálogo"},
+  en: {laQuiero: "I want it", vendido: "SOLD", liqCorto: "Christmas Clearance", cat: "Catalog", casas: "Raíces Houses", h1: "Pour-over stands carved from coffee roots", intro: "One-of-a-kind pieces, handmade in Los Santos, Costa Rica. Made for brewing every day, and there is no other like it in the world.", when: "Updated catalog", todas: "All", coleccion: "Collector", maestra: "Master", clasica: "Classic", mini: "Mini", disp: "Available", dest: "Featured piece", ver: "See piece", trk: "If you open this catalog with your Claude account, we anonymously count which pieces you view, to learn which ones people like most.", pieza: "piece", piezas: "pieces", gana: "A partner venue earns", pedir: "Ask for this piece", fotos: "photos", ch: n => n + (n === 1 ? " brewer" : " brewers"), vacio: "New pieces coming soon. Message us and we will send photos of what is available.", en: "On display at", msg: (n, nom) => `Hello Raíces, I am interested in piece No. ${n} (${nom}).`, hola: "Hello Raíces, I would like information about your pieces.", escribir: "Message Raíces", propPara: "Proposal for", propEsc: "Pieces chosen for your venue", propNo: "This proposal is no longer available. These are today's pieces.", quiero: "I want this piece for my venue", verCat: "See the whole catalog"}
 };
+const msgLiq = (p, nom, v, s, t) => ST.lang === "en" ? `Hi Raíces, I want it! Piece No. ${fmtN(p.n)} (${nom}) at ${crc(v)} from the Christmas Clearance.` : `Hola Raíces, ¡la quiero! Pieza N.° ${fmtN(p.n)} (${nom}) a ${crc(v)}, de la Liquidación Navideña.`;
 const waLink = (msg, s) => { const d = digits(s.wa); const n = d.length === 8 ? "506" + d : d; return n ? "https://wa.me/" + n + "?text=" + encodeURIComponent(msg) : "https://ig.me/m/" + encodeURIComponent(s.ig || "r_raices_cr"); };
 
 function pubSrc() {
@@ -1221,10 +1249,33 @@ function estPub(p, t, s) {
   return `<span class="est${cls}">${esc(ESTADOS[p.estado]?.[lang === "en" ? "en" : "l"] || "")}</span>`;
 }
 const vendible = p => p.estado === "disponible" || p.estado === "consignacion";
+
+/* ---------- Liquidación Navideña ----------
+   El precio original nunca se toca: p.precio_liquidacion es aparte (a mano, o automático por la regla).
+   Se apaga sola después del último día (fin, hora de Costa Rica). Nunca baja de ₡25.000. */
+const LIQ_PISO = 25000;
+const liqCfg = s => ({...DEF.liq, ...((s || ST.S || {}).liq || {})});
+const liqFuera = p => typeof p.sinLiq === "boolean" ? p.sinLiq : (liqCfg().fuera || []).map(Number).includes(Number(p.n));
+const liqFinMs = s => Date.parse(liqCfg(s).fin + "T23:59:59-06:00");
+const liqActiva = s => { const c = liqCfg(s); return !!c.on && /^\d{4}-\d{2}-\d{2}$/.test(c.fin || "") && Date.now() <= liqFinMs(s); };
+const liqRegla = precio => { const x = num(precio); if (!x || x <= LIQ_PISO) return null; return x < 100000 ? 25000 : x <= 150000 ? 35000 : 55000; };
+/* pieza del CRM: el precio a mano manda (nunca bajo el piso); si no hay, la regla. Sin descuento si no queda por debajo del original. */
+function precioLiq(p) {
+  const x = num(p.precio); if (!x || x <= LIQ_PISO || liqFuera(p)) return null;
+  const m = num(p.precio_liquidacion), v = m ? Math.max(LIQ_PISO, m) : liqRegla(x);
+  return v && v < x ? v : null;
+}
+/* en el catálogo publicado ya viene calculado (liqCalc); en uno viejo, se calcula con la regla */
+const liqDe = p => p.liqCalc ? (num(p.precio_liquidacion) >= LIQ_PISO && num(p.precio_liquidacion) < num(p.precio) ? num(p.precio_liquidacion) : null) : precioLiq(p);
+const enLiq = (p, s) => liqActiva(s) && vendible(p) ? liqDe(p) : null;
+const liqPct = (p, v) => Math.round((1 - v / num(p.precio)) * 100);
+const liqFinTxt = (s, en) => { const d = new Date(liqCfg(s).fin + "T12:00:00-06:00"); return d.toLocaleDateString(en ? "en-US" : "es-CR", {weekday: "long", day: "numeric", month: "long", timeZone: "America/Costa_Rica"}); };
 const precioPub = (p, s) => {
   if (p.estado === "vendida" || p.estado === "exhibicion") return ESTADOS[p.estado][ST.lang === "en" ? "en" : "l"];
   const b = (s.bandas && s.bandas[p.linea]) || DEF.bandas[p.linea] || DEF.bandas.clasica;
   const tc = num(s.tc) || 505, u = n => "US$" + Math.round(n / tc / 5) * 5;
+  const lq = enLiq(p, s);
+  if (lq) return `<s class="was">${crc(p.precio)}</s><span class="now">${crc(lq)}</span><small>${u(lq)}</small>`;
   return p.precio ? crc(p.precio) + `<small>${u(p.precio)}</small>` : crc(b[0]) + " a " + crc(b[1]) + `<small>${u(b[0])}–${u(b[1]).slice(3)}</small>`;
 };
 
@@ -1242,13 +1293,14 @@ function tarjetaPub(p, s, t, extra) {
   const nom = p.nombre || "Pieza N.° " + fmtN(p.n);
   const det = ST.lang === "en" && p.detalle_en ? p.detalle_en : p.detalle;
   const com = num(s.com) || 30, b = (s.bandas && s.bandas[p.linea]) || DEF.bandas.clasica;
-  const gana = vendible(p) ? `<p class="gain">${t.gana} <b>${p.precio ? crc(p.precio * com / 100) : crc(b[0] * com / 100) + " a " + crc(b[1] * com / 100)}</b> (${com} %)</p>` : "";
-  return `<article class="cc${sold ? " sold" : ""}">
-    <figure class="frame" data-a="lb" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(nom)}"><div class="in">${f ? `<img src="${imgCard(f)}"${srcset(f, "(max-width:600px) 92vw, (max-width:900px) 46vw, 380px")} alt="${esc(nom)}" loading="lazy">` : ""}</div><span class="tagn">N.° ${fmtN(p.n)}</span>${(p.fotos || []).length > 1 ? `<span class="nf">${p.fotos.length} ${t.fotos}</span>` : ""}</figure>
+  const lq = enLiq(p, s);
+  const gana = vendible(p) && !lq ? `<p class="gain">${t.gana} <b>${p.precio ? crc(p.precio * com / 100) : crc(b[0] * com / 100) + " a " + crc(b[1] * com / 100)}</b> (${com} %)</p>` : "";
+  return `<article class="cc${sold ? " sold" : ""}${p.estado === "vendida" ? " vend" : ""}">
+    <figure class="frame" data-a="lb" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(nom)}"><div class="in">${f ? `<img src="${imgCard(f)}"${srcset(f, "(max-width:600px) 92vw, (max-width:900px) 46vw, 380px")} alt="${esc(nom)}" loading="lazy">` : ""}</div><span class="tagn">N.° ${fmtN(p.n)}</span>${lq ? `<span class="pct">−${liqPct(p, lq)} %</span>` : ""}${p.estado === "vendida" ? `<span class="sello-v">${t.vendido}</span>` : ""}${(p.fotos || []).length > 1 ? `<span class="nf">${p.fotos.length} ${t.fotos}</span>` : ""}</figure>
     <div class="lin"><span>${esc((ST.lang === "en" ? LINEAS_EN : LINEAS)[p.linea] || "")} · ${t.ch(p.ch || 1)}</span>${estPub(p, t, s)}</div>
     <h3>${esc(nom)}</h3>${det ? `<p>${esc(det)}</p>` : ""}
-    <p class="prc">${precioPub(p, s)}</p>${gana}
-    ${vendible(p) ? `<a class="btn pri" href="${esc(waLink(extra || t.msg(fmtN(p.n), nom), s))}" target="_blank" rel="noopener" data-a="waP" data-id="${esc(p.id)}">${ic("chat")}${t.pedir}</a>` : ""}
+    <p class="prc${lq ? " liqp" : ""}">${precioPub(p, s)}</p>${gana}
+    ${vendible(p) ? `<a class="btn pri" href="${esc(waLink(extra || (lq ? msgLiq(p, nom, lq, s, t) : t.msg(fmtN(p.n), nom)), s))}" target="_blank" rel="noopener" data-a="waP" data-id="${esc(p.id)}">${ic("chat")}${lq ? t.laQuiero : t.pedir}</a>` : ""}
   </article>`;
 }
 
@@ -1283,7 +1335,10 @@ function renderPublic() {
   const foot = `<footer class="pfoot"><div class="wrap"><div><strong>${LOGO}</strong><br>${ST.lang === "en" ? "Natural luxury from Costa Rica" : "Lujo natural de Costa Rica"}<br>${ST.lang === "en" ? "Functional art carved from coffee roots, Los Santos" : "Arte funcional tallado en raíces de café, Zona de Los Santos"}</div><div>Instagram: <a href="https://www.instagram.com/${esc(s.ig || "r_raices_cr")}/" target="_blank" rel="noopener">@${esc(s.ig || "r_raices_cr")}</a><br><a href="${esc(waLink(t.hola, s))}" target="_blank" rel="noopener">${t.escribir}</a></div>${TRK.doc ? `<p class="trk">${esc(t.trk)}</p>` : ""}</div></footer>`;
   document.title = ST.admin ? "Vista previa · Raíces" : (ST.lang === "en" ? "Raíces Catalog" : "Catálogo Raíces");
   const lbOpen = $("#lb")?.open;
-  $("#app-root").innerHTML = `<div class="pub${ST.admin ? " pv" : ""}">${prev}${nav}<main>${body}</main>${casas}${foot}</div>${lbHTML()}`;
+  const en = ST.lang === "en";
+  const ban = liqActiva(s) ? `<div class="liqban" role="note"><div class="wrap"><b>${en ? `🎄 Christmas Clearance – only until ${liqFinTxt(s, true)}, while they last` : `🎄 Liquidación Navideña – solo hasta el ${liqFinTxt(s)}, hasta agotar`}</b><span>${en ? `Take 3 pieces or more: ${crc(30000)} each` : `Llevando 3 piezas o más: ${crc(30000)} cada una`}</span></div></div>` : "";
+  const entrega = `<section class="pentrega"><div class="wrap"><p>${en ? "Pickup in Desamparados / San Gabriel or shipping by Correos de Costa Rica · Payment by SINPE Móvil · Your SINPE payment reserves the piece" : "Entrega en Desamparados / San Gabriel o envío por Correos · Pago por SINPE Móvil · Se aparta con el SINPE"}</p></div></section>`;
+  $("#app-root").innerHTML = `<div class="pub${ST.admin ? " pv" : ""}">${prev}${nav}${ban}<main>${body}</main>${casas}${entrega}${foot}</div>${lbHTML()}`;
   filtrarPub();
   heroTimer();
   const m = h.match(/^pieza-(\d+)$/);
@@ -1324,7 +1379,7 @@ function abrirLb(id) {
   const nom = p.nombre || "Pieza N.° " + fmtN(p.n), det = ST.lang === "en" && p.detalle_en ? p.detalle_en : p.detalle;
   $("#lbsc").innerHTML = (p.fotos || []).map((f, i) => `<figure><img src="${blob(f.w)}"${srcset(f, "(max-width:700px) 100vw, 62vw")} alt="${esc(nom)}${p.fotos.length > 1 ? ", foto " + (i + 1) + " de " + p.fotos.length : ""}"></figure>`).join("");
   $$(".lbar", d).forEach(b => b.hidden = (p.fotos || []).length < 2);
-  $("#lbtx").innerHTML = `<div class="row" style="justify-content:space-between;margin-right:50px"><span class="num">N.° ${fmtN(p.n)}</span>${estPub(p, t, s)}</div><h3 id="lb-nom">${esc(nom)}</h3><p>${esc((ST.lang === "en" ? LINEAS_EN : LINEAS)[p.linea] || "")} · ${t.ch(p.ch || 1)}${p.medidas ? " · " + esc(p.medidas) : ""}</p>${det ? `<p>${esc(det)}</p>` : ""}<p class="prc">${precioPub(p, s).replace("<small>", " <small style=\"font:500 14px var(--san);color:#6b5a4c\">")}</p>${vendible(p) ? `<a class="btn" href="${esc(waLink(t.msg(fmtN(p.n), nom), s))}" target="_blank" rel="noopener" data-a="waP" data-id="${esc(p.id)}">${ic("chat")}${t.pedir}</a>` : ""}`;
+  $("#lbtx").innerHTML = `<div class="row" style="justify-content:space-between;margin-right:50px"><span class="num">N.° ${fmtN(p.n)}</span>${estPub(p, t, s)}</div><h3 id="lb-nom">${esc(nom)}</h3><p>${esc((ST.lang === "en" ? LINEAS_EN : LINEAS)[p.linea] || "")} · ${t.ch(p.ch || 1)}${p.medidas ? " · " + esc(p.medidas) : ""}</p>${det ? `<p>${esc(det)}</p>` : ""}<p class="prc">${precioPub(p, s).replace("<small>", " <small style=\"font:500 14px var(--san);color:#6b5a4c\">")}</p>${enLiq(p, s) ? `<p class="lbliq">🎄 ${esc(t.liqCorto)} · −${liqPct(p, enLiq(p, s))} %</p>` : ""}${vendible(p) ? `<a class="btn${enLiq(p, s) ? " pri" : ""}" href="${esc(waLink(enLiq(p, s) ? msgLiq(p, nom, enLiq(p, s), s, t) : t.msg(fmtN(p.n), nom), s))}" target="_blank" rel="noopener" data-a="waP" data-id="${esc(p.id)}">${ic("chat")}${enLiq(p, s) ? t.laQuiero : t.pedir}</a>` : ""}`;
   if (!d.open) d.showModal();
   $("#lbsc").scrollLeft = 0;
 }
@@ -1437,7 +1492,7 @@ function del(path) {
 function pubDe(p) {
   if (!p || !ESTADOS[p.estado]?.pub || p.oculta) return null;
   const lug = p.estado === "consignacion" && p.lugar && p.lugarPub !== false ? (ST.L.get(p.lugar)?.negocio || "") : "";
-  return {id: p.id, n: p.n, nombre: p.nombre || "", linea: p.linea || "clasica", ch: p.ch || 1, detalle: p.detalle || "", detalle_en: p.detalle_en || "", medidas: p.medidas || "", precio: p.precio || null, estado: p.estado, lugar: lug, dest: !!p.dest, fotos: (p.fotos || []).map(f => f.hd ? {w: f.w, t: f.t, a: f.a || .8, hd: 1} : {w: f.w, t: f.t, a: f.a || .8})};
+  return {id: p.id, n: p.n, nombre: p.nombre || "", linea: p.linea || "clasica", ch: p.ch || 1, detalle: p.detalle || "", detalle_en: p.detalle_en || "", medidas: p.medidas || "", precio: p.precio || null, precio_liquidacion: precioLiq(p), liqCalc: 1, estado: p.estado, lugar: lug, dest: !!p.dest, fotos: (p.fotos || []).map(f => f.hd ? {w: f.w, t: f.t, a: f.a || .8, hd: 1} : {w: f.w, t: f.t, a: f.a || .8})};
 }
 async function syncPub(p) {
   const pub = pubDe(p), cur = ST.CAT.get(p.id);
@@ -1575,6 +1630,8 @@ V.inicio = {
     const by = e => P.filter(p => p.estado === e);
     const disp = [...by("disponible"), ...by("consignacion")], valDisp = disp.reduce((a, p) => a + precioP(p), 0);
     const mes = hoy().slice(0, 7), vend = by("vendida"), vMes = vend.filter(p => (p.venta?.fecha || "").startsWith(mes));
+    const lun = (() => { const d = new Date(hoy() + "T12:00:00"); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); })();
+    const vSem = vend.filter(p => (p.venta?.fecha || "") >= lun), totSem = vSem.reduce((a, p) => a + num(p.venta?.precio), 0);
     const porPagar = vend.filter(p => p.venta?.canal === "Casa Raíces" && !p.venta?.pagada).reduce((a, p) => a + num(p.venta?.comision), 0);
     const alerts = [];
     by("consignacion").forEach(p => { const d = dias(p.desde); if (d != null && d >= 30) alerts.push(["var(--e-consignacion)", `N.° ${fmtN(p.n)} lleva ${d} días en ${ST.L.get(p.lugar)?.negocio || "un local"}`, "Toca cambiarla por otra pieza.", "pz", p.id]); });
@@ -1592,7 +1649,8 @@ V.inicio = {
     const lin = Object.keys(LINEAS).map(l => [l, disp.filter(p => p.linea === l)]);
     const cola = colaLlamadas().slice(0, 7);
     $("#ini").innerHTML = `<header class="vh"><div><h1>${disp.length ? `${disp.length} ${disp.length === 1 ? "pieza lista" : "piezas listas"} para vender, ${crc(valDisp)}` : "Su inventario empieza aquí"}</h1><p>${P.length} piezas en el inventario · ${by("consignacion").length} en Casas Raíces · ${by("apartada").length} apartadas · ${vend.length} vendidas</p></div><div class="row"><a class="btn pri" href="#subir">${ic("upload")}Subir fotos</a><button class="btn" type="button" data-a="llamadas">${ic("phone")}Modo llamadas</button></div></header>
-    <div class="kpis"><div class="kpi hi"><span>Valor disponible</span><b>${crc(valDisp)}</b><small>${disp.length} piezas a la venta</small></div><div class="kpi"><span>En Casas Raíces</span><b>${by("consignacion").length}</b><small>${new Set(by("consignacion").map(p => p.lugar)).size} locales</small></div><div class="kpi"><span>Apartadas</span><b>${by("apartada").length}</b><small>${crc(by("apartada").reduce((a, p) => a + num(p.adelanto), 0))} en adelantos</small></div><div class="kpi"><span>Vendido este mes</span><b>${crc(vMes.reduce((a, p) => a + num(p.venta?.precio), 0))}</b><small>${vMes.length} ${vMes.length === 1 ? "pieza" : "piezas"}</small></div><div class="kpi"><span>Comisiones por pagar</span><b>${crc(porPagar)}</b><small>a Casas Raíces</small></div></div>
+    ${liqActiva() ? `<div class="liqini"><b>🎄 Liquidación Navideña activa</b> hasta el ${esc(liqFinTxt())} · ${disp.filter(p => precioLiq(p)).length} piezas con descuento · <a href="#ajustes">cambiar la fecha</a></div>` : ""}
+    <div class="kpis"><div class="kpi hi"><span>Vendidas esta semana</span><b>${vSem.length} ${vSem.length === 1 ? "pieza" : "piezas"}</b><small>${crc(totSem)} en total</small></div><div class="kpi"><span>Valor disponible</span><b>${crc(valDisp)}</b><small>${disp.length} piezas a la venta</small></div><div class="kpi"><span>En Casas Raíces</span><b>${by("consignacion").length}</b><small>${new Set(by("consignacion").map(p => p.lugar)).size} locales</small></div><div class="kpi"><span>Apartadas</span><b>${by("apartada").length}</b><small>${crc(by("apartada").reduce((a, p) => a + num(p.adelanto), 0))} en adelantos</small></div><div class="kpi"><span>Vendido este mes</span><b>${crc(vMes.reduce((a, p) => a + num(p.venta?.precio), 0))}</b><small>${vMes.length} ${vMes.length === 1 ? "pieza" : "piezas"}</small></div><div class="kpi"><span>Comisiones por pagar</span><b>${crc(porPagar)}</b><small>a Casas Raíces</small></div></div>
     <div class="g2"><section class="card"><h2>Pendientes</h2>${alerts.length ? alerts.slice(0, 9).map(([c, t, s, a, id, lb]) => `<div class="alert" style="--c:${c}"><i class="dot"></i><p>${esc(t)}<small>${esc(s)}</small></p><button class="btn sm" type="button" data-a="${a === "pz" ? "abrirP" : a === "go" ? "ir" : a}" data-id="${esc(id)}">${esc(lb || "Abrir")}</button></div>`).join("") : `<p class="mut">Nada pendiente. Todo al día.</p>`}</section>
     <section class="card"><h2>El inventario</h2><div class="mix" aria-hidden="true">${cnt.map(([e, n]) => `<i style="--c:var(--e-${e});width:${n / tot * 100}%"></i>`).join("")}</div><div class="leg">${cnt.map(([e, n]) => `<div>${estChip(e)}<span class="n">${n}</span><span class="n">${crc(by(e).reduce((a, p) => a + precioP(p), 0))}</span></div>`).join("") || `<p class="mut">Todavía no hay piezas.</p>`}</div>
     <h3 style="font-size:20px;margin:18px 0 8px">Disponible por línea</h3><div class="leg">${lin.map(([l, ps]) => `<div><span>${LINEAS[l]}</span><span class="n">${ps.length}</span><span class="n">${crc(ps.reduce((a, p) => a + precioP(p), 0))}</span></div>`).join("")}</div></section></div>
@@ -1653,9 +1711,9 @@ V.piezas = {
     const el = $("#pz-list");
     if (!r.length) { el.innerHTML = `<div class="empty">${P.length ? "Ninguna pieza coincide con la búsqueda." : "Todavía no hay piezas. Empiece por Subir fotos."}</div>`; return; }
     if (f.modo === "lista") {
-      el.innerHTML = `<div class="scroll"><table class="stack"><thead><tr><th></th><th>N.°</th><th>Pieza</th><th>Estado</th><th>Dónde / quién</th><th class="n">Precio</th></tr></thead><tbody>${r.map(p => `<tr class="click" data-a="abrirP" data-id="${esc(p.id)}"><td data-l="">${thumbOf(p) ? `<img class="thumb" src="${blob(thumbOf(p))}" alt="" loading="lazy">` : ""}</td><td data-l="N.°" class="ser" style="font-size:19px">${fmtN(p.n)}</td><td data-l="Pieza"><b>${esc(p.nombre || "Sin nombre")}</b><br><small class="mut">${esc(LINEAS[p.linea] || "")} · ${p.ch || 1} ch.</small></td><td data-l="Estado">${estChip(p.estado)}</td><td data-l="Dónde">${esc(donde(p))}</td><td data-l="Precio" class="n ser" style="font-size:19px">${p.precio ? crc(p.precio) : `<span class="mut">${crc(valorar(p).valor)}*</span>`}</td></tr>`).join("")}</tbody></table></div><p class="mut" style="font-size:13.5px;margin-top:8px">* valor calculado; la pieza aún no tiene precio fijo.</p>`;
+      el.innerHTML = `<div class="scroll"><table class="stack"><thead><tr><th></th><th>N.°</th><th>Pieza</th><th>Estado</th><th>Dónde / quién</th><th class="n">Precio</th></tr></thead><tbody>${r.map(p => `<tr class="click" data-a="abrirP" data-id="${esc(p.id)}"><td data-l="">${thumbOf(p) ? `<img class="thumb" src="${blob(thumbOf(p))}" alt="" loading="lazy">` : ""}</td><td data-l="N.°" class="ser" style="font-size:19px">${fmtN(p.n)}</td><td data-l="Pieza"><b>${esc(p.nombre || "Sin nombre")}</b><br><small class="mut">${esc(LINEAS[p.linea] || "")} · ${p.ch || 1} ch.</small></td><td data-l="Estado">${estChip(p.estado)}</td><td data-l="Dónde">${esc(donde(p))}</td><td data-l="Precio" class="n ser" style="font-size:19px">${p.precio ? crc(p.precio) : `<span class="mut">${crc(valorar(p).valor)}*</span>`}${precioLiq(p) && p.estado !== "vendida" ? `<br><span class="liqc">🎄 ${crc(precioLiq(p))}</span>` : ""}</td></tr>`).join("")}</tbody></table></div><p class="mut" style="font-size:13.5px;margin-top:8px">* valor calculado; la pieza aún no tiene precio fijo.</p>`;
     } else {
-      el.innerHTML = `<div class="pgr">${r.map(p => `<button type="button" class="pc${p.estado === "vendida" ? " sold" : ""}" data-a="abrirP" data-id="${esc(p.id)}"><div class="ph">${thumbOf(p) ? `<img src="${blob(thumbOf(p))}" alt="" loading="lazy">` : `<span class="noimg">Sin foto</span>`}<span class="tagn">N.° ${fmtN(p.n)}</span>${ST.iaCur === p.id ? `<span class="tagia">Analizando…</span>` : ST.iaQ.includes(p.id) ? `<span class="tagia">En cola IA</span>` : ""}</div><div class="tx"><h3>${esc(p.nombre || "Sin nombre")}</h3><span class="meta">${p.dest ? `<span class="star" title="Destacada en la portada">${ic("star")}</span>` : ""}${esc(LINEAS[p.linea] || "")} · ${esc(donde(p) || (p.ch || 1) + " chorreador" + ((p.ch || 1) > 1 ? "es" : ""))}</span><div class="pr">${estChip(p.estado)}<b>${p.precio ? crc(p.precio) : `<span class="mut">${crc(valorar(p).valor)}*</span>`}</b></div></div></button>`).join("")}</div>`;
+      el.innerHTML = `<div class="pgr">${r.map(p => `<button type="button" class="pc${p.estado === "vendida" ? " sold" : ""}" data-a="abrirP" data-id="${esc(p.id)}"><div class="ph">${thumbOf(p) ? `<img src="${blob(thumbOf(p))}" alt="" loading="lazy">` : `<span class="noimg">Sin foto</span>`}<span class="tagn">N.° ${fmtN(p.n)}</span>${ST.iaCur === p.id ? `<span class="tagia">Analizando…</span>` : ST.iaQ.includes(p.id) ? `<span class="tagia">En cola IA</span>` : ""}</div><div class="tx"><h3>${esc(p.nombre || "Sin nombre")}</h3><span class="meta">${p.dest ? `<span class="star" title="Destacada en la portada">${ic("star")}</span>` : ""}${esc(LINEAS[p.linea] || "")} · ${esc(donde(p) || (p.ch || 1) + " chorreador" + ((p.ch || 1) > 1 ? "es" : ""))}</span><div class="pr">${estChip(p.estado)}<b>${p.precio ? (precioLiq(p) && p.estado !== "vendida" ? `<s class="mut" style="font-size:.8em">${crc(p.precio)}</s> <span class="liqc">${crc(precioLiq(p))}</span>` : crc(p.precio)) : `<span class="mut">${crc(valorar(p).valor)}*</span>`}</b></div></div></button>`).join("")}</div>`;
     }
   }
 };
@@ -1708,6 +1766,7 @@ function edRender() {
      <div class="f2"><label class="fld"><span>Horas de trabajo</span><input class="inp" type="number" min="0" data-i="ed" data-k="horas" value="${p.horas || ""}"></label><label class="fld"><span>Materiales (₡)</span><input class="inp" type="number" min="0" step="500" data-i="ed" data-k="costo" value="${p.costo || ""}"></label></div>
      <div id="ed-val">${edValHTML(p, v)}</div>
      <div class="f2" style="align-items:end"><label class="fld"><span>Precio al público (₡)${p.precioAuto ? ` <i class="auto">automático</i>` : ""}</span><input class="inp" id="ed-precio" type="number" min="0" step="5000" data-i="ed" data-k="precio" value="${p.precio || ""}" placeholder="Sin precio fijo"></label><button class="btn" type="button" data-a="edUsar" style="border-color:rgba(244,233,221,.3);background:transparent;color:#fff">Usar el valor calculado</button></div>
+     <div class="liqed"><div class="f2" style="align-items:end"><label class="fld"><span>🎄 Precio de liquidación (₡) <i class="auto" id="ed-liq-modo">${p.precio_liquidacion ? "a mano" : "automático"}</i></span><input class="inp" id="ed-liq" type="number" min="${LIQ_PISO}" step="1000" data-i="ed" data-k="precio_liquidacion" value="${p.precio_liquidacion || ""}" placeholder="${liqRegla(p.precio) && liqRegla(p.precio) < num(p.precio) ? "Automático: " + crc(liqRegla(p.precio)) : "Sin descuento"}"></label><label class="opt" style="margin:0"><input type="checkbox" data-c="edSinLiq" ${liqFuera(p) ? "checked" : ""}><span>Fuera de la liquidación</span></label></div><p class="sub" id="ed-liq-st">${liqEdTxt(p)}</p></div>
     </section>
     <label class="opt"><input type="checkbox" data-c="edOculta" ${p.oculta ? "checked" : ""}><span>Ocultar del catálogo público<small>Sigue en el inventario pero no se publica.</small></span></label>
     ${statsLinea(p)}
@@ -1734,9 +1793,16 @@ function edValHTML(p, v) {
 function edEstado(p, lugares, comps) {
   if (p.estado === "consignacion") return `<div class="f2"><label class="fld"><span>Local (Casa Raíces)</span><select class="inp" data-c="ed" data-k="lugar"><option value="">Escoja el local…</option>${lugares.map(l => `<option value="${esc(l.id)}"${p.lugar === l.id ? " selected" : ""}>${esc(l.negocio)}</option>`).join("")}</select></label><label class="fld"><span>Desde</span><input class="inp" type="date" data-c="ed" data-k="desde" value="${esc(p.desde || hoy())}"></label></div><label class="opt"><input type="checkbox" data-c="edLugarPub" ${p.lugarPub === false ? "" : "checked"}><span>Mostrar en el catálogo en qué local está</span></label>`;
   if (p.estado === "apartada") return `<div class="f3"><label class="fld"><span>Para</span><select class="inp" data-c="ed" data-k="cliente"><option value="">Escriba el nombre abajo…</option>${comps.map(c => `<option value="${esc(c.id)}"${p.cliente === c.id ? " selected" : ""}>${esc(c.nombre)}</option>`).join("")}</select></label><label class="fld"><span>Adelanto (₡)</span><input class="inp" type="number" min="0" step="5000" data-i="ed" data-k="adelanto" value="${p.adelanto || ""}"></label><label class="fld"><span>Apartada hasta</span><input class="inp" type="date" data-c="ed" data-k="hasta" value="${esc(p.hasta || masDias(hoy(), 8))}"></label></div>${p.cliente ? "" : `<label class="fld"><span>Nombre y teléfono de quien aparta</span><input class="inp" data-i="ed" data-k="clienteTx" value="${esc(p.clienteTx || "")}"></label>`}`;
-  if (p.estado === "vendida") { const v = p.venta || {}; return `<div class="f3"><label class="fld"><span>Fecha</span><input class="inp" type="date" data-c="edv" data-k="fecha" value="${esc(v.fecha || hoy())}"></label><label class="fld"><span>Precio final (₡)</span><input class="inp" type="number" min="0" step="5000" data-i="edv" data-k="precio" value="${v.precio || p.precio || ""}"></label><label class="fld"><span>Canal</span><select class="inp" data-c="edv" data-k="canal">${["Directo", "Casa Raíces", "Instagram", "Feria", "Otro"].map(c => `<option${(v.canal || (p.lugar ? "Casa Raíces" : "Directo")) === c ? " selected" : ""}>${c}</option>`).join("")}</select></label></div><div class="f2"><label class="fld"><span>Comprador</span><select class="inp" data-c="edv" data-k="comprador"><option value="">Escriba el nombre al lado…</option>${comps.map(c => `<option value="${esc(c.id)}"${v.comprador === c.id ? " selected" : ""}>${esc(c.nombre)}</option>`).join("")}</select></label><label class="fld"><span>Nombre del comprador</span><input class="inp" data-i="edv" data-k="compradorTx" value="${esc(v.compradorTx || "")}"></label></div>`; }
+  if (p.estado === "vendida") { const v = p.venta || {}; return `<div class="f3"><label class="fld"><span>Fecha</span><input class="inp" type="date" data-c="edv" data-k="fecha" value="${esc(v.fecha || hoy())}"></label><label class="fld"><span>Precio final (₡)</span><input class="inp" type="number" min="0" step="1000" data-i="edv" data-k="precio" value="${v.precio || (liqActiva() && precioLiq(p)) || p.precio || ""}"></label><label class="fld"><span>Canal</span><select class="inp" data-c="edv" data-k="canal">${["Directo", "Casa Raíces", "Instagram", "Feria", "Otro"].map(c => `<option${(v.canal || (p.lugar ? "Casa Raíces" : "Directo")) === c ? " selected" : ""}>${c}</option>`).join("")}</select></label></div><div class="f2"><label class="fld"><span>Comprador</span><select class="inp" data-c="edv" data-k="comprador"><option value="">Escriba el nombre al lado…</option>${comps.map(c => `<option value="${esc(c.id)}"${v.comprador === c.id ? " selected" : ""}>${esc(c.nombre)}</option>`).join("")}</select></label><label class="fld"><span>Nombre del comprador</span><input class="inp" data-i="edv" data-k="compradorTx" value="${esc(v.compradorTx || "")}"></label></div>`; }
   return "";
 }
+function liqEdTxt(p) {
+  const v = precioLiq(p), fin = liqFinTxt(), act = liqActiva();
+  if (!num(p.precio)) return "Ponga primero el precio original.";
+  if (!v) return liqFuera(p) ? "Esta pieza no entra en la liquidación." : `Sin descuento: el precio ya está en el piso de ${crc(LIQ_PISO)}.`;
+  return `Original ${crc(p.precio)} → liquidación <b>${crc(v)}</b> (−${liqPct(p, v)} %). ${act ? "Se ve en el catálogo hasta el " + fin + "." : "La liquidación está apagada: el catálogo muestra el precio original."} Nunca baja de ${crc(LIQ_PISO)}; déjelo vacío para usar la regla.`;
+}
+function edLiqUpd() { const el = $("#ed-liq-st"), m = $("#ed-liq-modo"); if (el) el.innerHTML = liqEdTxt(DR.ed); if (m) m.textContent = num(DR.ed.precio_liquidacion) ? "a mano" : "automático"; const i = $("#ed-liq"); if (i) i.placeholder = liqRegla(DR.ed.precio) && liqRegla(DR.ed.precio) < num(DR.ed.precio) ? "Automático: " + crc(liqRegla(DR.ed.precio)) : "Sin descuento"; }
 function marcarDirty() { const el = $("#ed-dirty"); if (el) el.textContent = DR.dirty ? "Sin guardar" : ""; }
 function edValUpd() { autoPrecio(); const el = $("#ed-val"); if (el) el.innerHTML = edValHTML(DR.ed, valorar(DR.ed)); }
 const linkBase = () => (ST.S.url || "").replace(/#.*$/, "");
@@ -1752,12 +1818,16 @@ async function edGuardar() {
   p.n = Math.max(1, Math.round(num(p.n)) || old.n || nextN());
   if ([...ST.P.values()].some(x => x.id !== p.id && x.n === p.n)) { toast("Ya existe otra pieza con el N.° " + fmtN(p.n) + "."); return; }
   if (p.estado === "consignacion" && !p.lugar) { toast("Escoja en qué local queda la pieza."); return; }
-  p.precio = num(p.precio) || null; p.ch = Math.max(1, Math.round(num(p.ch)) || 1); p.horas = num(p.horas); p.costo = num(p.costo); p.adelanto = num(p.adelanto);
+  p.precio = num(p.precio) || null; p.ch = Math.max(1, Math.round(num(p.ch)) || 1);
+  { const m = num(p.precio_liquidacion);
+    if (m && m < LIQ_PISO) { toast("El precio de liquidación no puede ser menor a " + crc(LIQ_PISO) + "."); return; }
+    if (m && p.precio && m >= p.precio) { toast("El precio de liquidación tiene que ser menor que el precio original (" + crc(p.precio) + ")."); return; }
+    p.precio_liquidacion = m || null; } p.horas = num(p.horas); p.costo = num(p.costo); p.adelanto = num(p.adelanto);
   if (p.estado === "consignacion" && !p.desde) p.desde = hoy();
   if (p.estado === "apartada" && !p.hasta) p.hasta = masDias(hoy(), 8);
   if (p.estado === "vendida") {
     p.venta = {fecha: hoy(), canal: p.lugar ? "Casa Raíces" : "Directo", ...(p.venta || {})};
-    p.venta.precio = num(p.venta.precio) || p.precio || 0;
+    p.venta.precio = num(p.venta.precio) || (liqActiva() && precioLiq(p)) || p.precio || 0;
     if (p.venta.canal === "Casa Raíces") { p.venta.lugar = p.venta.lugar || p.lugar || ""; p.venta.comision = Math.round(p.venta.precio * num(ST.S.com) / 100); } else { p.venta.comision = 0; }
   }
   const notas = [];
@@ -2446,6 +2516,7 @@ V.visitas = {
 
 V.ajustes = {
   shell: () => { const S = ST.S; return `<header class="vh"><div><h1>Ajustes</h1><p>Datos del negocio, precios y publicación.</p></div><button class="btn pri" type="button" data-a="ajSave">Guardar ajustes</button></header>
+  <section class="card form liqaj" style="margin-bottom:16px"><h2>🎄 Liquidación Navideña</h2><p class="mut" style="font-size:14.5px;margin-top:-4px">Precios en el catálogo: de ₡100.000 a ₡150.000 → ₡35.000 · más de ₡150.000 → ₡55.000 · menos de ₡100.000 → ₡25.000. Nunca baja de ₡25.000 y el precio original no se toca. Cada pieza se puede ajustar a mano en su ficha.</p><div class="f2" style="align-items:end"><label class="opt" style="margin:0"><input type="checkbox" id="aj-liqOn" ${liqCfg().on ? "checked" : ""}><span>Liquidación activa<small>${liqActiva() ? "Se ve en el catálogo ahora." : "No se ve en el catálogo."}</small></span></label><label class="fld"><span>Último día (se apaga sola al terminar ese día)</span><input class="inp" type="date" id="aj-liqFin" value="${esc(liqCfg().fin)}"></label></div><label class="fld"><span>Piezas que siguen con su precio original (N.°, separadas por coma)</span><input class="inp" id="aj-liqFuera" value="${esc((liqCfg().fuera || []).join(", "))}" placeholder="2, 5, 8"></label><div class="row"><button class="btn pri" type="button" data-a="ajSave">Guardar</button></div></section>
   <div class="g2"><section class="card form"><h2>El negocio</h2><label class="fld"><span>WhatsApp de Raíces (con o sin 506)</span><input class="inp" type="tel" id="aj-wa" value="${esc(S.wa)}" placeholder="8888 7777"></label><label class="fld"><span>Instagram (sin @)</span><input class="inp" id="aj-ig" value="${esc(S.ig)}"></label><label class="fld"><span>SINPE Móvil para cobrar</span><input class="inp" id="aj-sinpe" value="${esc(S.sinpe)}"></label><label class="fld"><span>Enlace público del catálogo</span><input class="inp" id="aj-url" value="${esc(S.url)}" placeholder="https://claude.ai/artifact/…"></label><p class="mut" style="font-size:14px">Es el enlace que se copia en Compartir. Se usa para mandar piezas y propuestas. Sin número de WhatsApp, los botones del catálogo abren el chat de Instagram.</p></section>
   <section class="card form"><h2>Precios</h2>${Object.entries(LINEAS).map(([k, l]) => `<div class="f2"><label class="fld"><span>${l}: desde (₡)</span><input class="inp" type="number" step="5000" id="aj-${k}-0" value="${banda(k)[0]}"></label><label class="fld"><span>hasta (₡)</span><input class="inp" type="number" step="5000" id="aj-${k}-1" value="${banda(k)[1]}"></label></div>`).join("")}<div class="f3"><label class="fld"><span>Comisión Casas Raíces (%)</span><input class="inp" type="number" min="0" max="60" id="aj-com" value="${S.com}"></label><label class="fld"><span>Hora de trabajo (₡)</span><input class="inp" type="number" step="500" id="aj-tarifa" value="${S.tarifa}"></label><label class="fld"><span>Colones por dólar</span><input class="inp" type="number" id="aj-tc" value="${S.tc}"></label></div>
   <p class="mut" style="font-size:14px">Valor calculado = el rango de la línea, según tamaño (25 %), forma (30 %), acabado (15 %), belleza de la raíz (20 %) y rareza (10 %); +15 % con 3 o más chorreadores. Nunca baja del costo (materiales + horas) dividido entre (1 − comisión), para no perder si la vende un local.</p></section></div>
@@ -2572,6 +2643,7 @@ const A = {
   ajSave: async () => {
     const S = ST.S, g = id => $("#aj-" + id);
     S.wa = g("wa").value.trim(); S.ig = g("ig").value.trim().replace(/^@/, ""); S.sinpe = g("sinpe").value.trim(); S.url = g("url").value.trim();
+    S.liq = {fuera: g("liqFuera").value.split(/[^0-9]+/).filter(Boolean).map(Number), on: g("liqOn").checked, fin: /^\d{4}-\d{2}-\d{2}$/.test(g("liqFin").value) ? g("liqFin").value : liqCfg().fin};
     if (S.url && !/^https:\/\//.test(S.url)) { toast("El enlace debe empezar con https://"); return; }
     S.bandas = {}; for (const k of Object.keys(LINEAS)) { const a = num(g(k + "-0").value), b = num(g(k + "-1").value); S.bandas[k] = [Math.min(a, b), Math.max(a, b)]; }
     S.com = Math.min(60, Math.max(0, num(g("com").value))); S.tarifa = num(g("tarifa").value); S.tc = num(g("tc").value) || 505;
@@ -2585,7 +2657,7 @@ function trSacar() { const f = [...ST.sel].map(id => ST.B.get(id)).filter(Boolea
 const trFoto = x => ({o: x.o, w: x.w, t: x.t, a: x.a, tm: x.tm, nom: x.nom});
 async function trBorrarDocs(f) { for (const x of f) { ST.B.delete(x.id); await del("bandeja/" + x.id).catch(() => {}); } refresh(); }
 const I = {
-  ed: t => { const k = t.dataset.k; DR.ed[k] = t.type === "number" ? (t.value === "" ? null : num(t.value)) : t.value; if (k === "precio") DR.ed.precioAuto = false; DR.dirty = true; marcarDirty(); if (["precio", "horas", "costo", "ch"].includes(k)) edValUpd(); },
+  ed: t => { const k = t.dataset.k; DR.ed[k] = t.type === "number" ? (t.value === "" ? null : num(t.value)) : t.value; if (k === "precio") DR.ed.precioAuto = false; DR.dirty = true; marcarDirty(); if (["precio", "horas", "costo", "ch"].includes(k)) edValUpd(); if (["precio", "precio_liquidacion", "horas", "costo", "ch"].includes(k)) edLiqUpd(); },
   edf: t => { DR.ed.f[t.dataset.k] = +t.value; t.nextElementSibling.textContent = t.value; DR.dirty = true; marcarDirty(); edValUpd(); },
   edv: t => { DR.ed.venta = {...(DR.ed.venta || {}), [t.dataset.k]: t.type === "number" ? num(t.value) : t.value}; DR.dirty = true; marcarDirty(); },
   adj: t => { DR.adj[t.dataset.k] = +t.value; t.nextElementSibling.textContent = (+t.value).toFixed(2); const im = $("#ed-img"); if (im) im.style.cssText = adjCss(DR.adj); },
@@ -2599,6 +2671,7 @@ const C = {
   ed: t => { DR.ed[t.dataset.k] = t.value; DR.dirty = true; marcarDirty(); if (t.dataset.k === "linea") edValUpd(); if (DR.kind === "pieza" && t.dataset.k === "cliente") edRender(); },
   edv: t => { DR.ed.venta = {...(DR.ed.venta || {}), [t.dataset.k]: t.value}; DR.dirty = true; marcarDirty(); },
   edOculta: t => { DR.ed.oculta = t.checked; DR.dirty = true; marcarDirty(); },
+  edSinLiq: t => { DR.ed.sinLiq = t.checked; DR.dirty = true; marcarDirty(); edLiqUpd(); },
   edDest: t => { DR.ed.dest = t.checked; DR.dirty = true; marcarDirty(); },
   edLugarPub: t => { DR.ed.lugarPub = t.checked; DR.dirty = true; marcarDirty(); },
   edWa: t => { DR.ed.wa = t.checked; DR.dirty = true; marcarDirty(); },
