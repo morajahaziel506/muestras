@@ -1288,7 +1288,8 @@ function tarjetaPub(p, s, t, extra) {
   const det = ST.lang === "en" && p.detalle_en ? p.detalle_en : p.detalle;
   const com = num(s.com) || 30, b = (s.bandas && s.bandas[p.linea]) || DEF.bandas.clasica;
   const lq = enLiq(p, s);
-  const gana = vendible(p) && !lq ? `<p class="gain">${t.gana} <b>${p.precio ? crc(p.precio * com / 100) : crc(b[0] * com / 100) + " a " + crc(b[1] * com / 100)}</b> (${com} %)</p>` : "";
+  /* la ganancia del local solo se ve en una propuesta (extra), nunca en el catálogo público */
+  const gana = extra && vendible(p) && !lq ? `<p class="gain">${t.gana} <b>${p.precio ? crc(p.precio * com / 100) : crc(b[0] * com / 100) + " a " + crc(b[1] * com / 100)}</b> (${com} %)</p>` : "";
   return `<article class="cc${sold ? " sold" : ""}${p.estado === "vendida" ? " vend" : ""}">
     <figure class="frame" data-a="lb" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(nom)}"><div class="in">${f ? `<img src="${imgCard(f)}"${srcset(f, "(max-width:600px) 92vw, (max-width:900px) 46vw, 380px")} alt="${esc(nom)}" loading="lazy">` : ""}</div><span class="tagn">N.° ${fmtN(p.n)}</span>${lq ? `<span class="pct">−${liqPct(p, lq)} %</span>` : ""}${p.estado === "vendida" ? `<span class="sello-v">${t.vendido}</span>` : ""}${(p.fotos || []).length > 1 ? `<span class="nf">${p.fotos.length} ${t.fotos}</span>` : ""}</figure>
     <div class="lin"><span>${esc((ST.lang === "en" ? LINEAS_EN : LINEAS)[p.linea] || "")} · ${t.ch(p.ch || 1)}</span>${estPub(p, t, s)}</div>
