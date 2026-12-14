@@ -1337,7 +1337,7 @@ function renderPublic() {
   const lbOpen = $("#lb")?.open;
   const en = ST.lang === "en";
   const ban = liqActiva(s) ? `<div class="liqban" role="note"><div class="wrap"><b>${en ? `🎄 Christmas Clearance – only until ${liqFinTxt(s, true)}, while they last` : `🎄 Liquidación Navideña – solo hasta el ${liqFinTxt(s)}, hasta agotar`}</b><span>${en ? `Take 3 pieces or more: ${crc(30000)} each` : `Llevando 3 piezas o más: ${crc(30000)} cada una`}</span></div></div>` : "";
-  const entrega = `<section class="pentrega"><div class="wrap"><p>${en ? "Pickup in Desamparados / San Gabriel or shipping by Correos de Costa Rica · Payment by SINPE Móvil · Your SINPE payment reserves the piece" : "Entrega en Desamparados / San Gabriel o envío por Correos · Pago por SINPE Móvil · Se aparta con el SINPE"}</p></div></section>`;
+  const entrega = `<section class="pentrega"><div class="wrap"><p>${en ? "Pickup in Desamparados / San Gabriel or shipping by Correos de Costa Rica · Payment by SINPE Móvil · Your SINPE payment reserves the piece · Living in another country? We quote your shipping before you pay anything" : "Entrega en Desamparados / San Gabriel o envío por Correos · Pago por SINPE Móvil · Se aparta con el SINPE · ¿Vive en otro país? Le cotizamos el envío antes de que pague"}</p></div></section>`;
   $("#app-root").innerHTML = `<div class="pub${ST.admin ? " pv" : ""}">${prev}${nav}${ban}<main>${body}</main>${casas}${entrega}${foot}</div>${lbHTML()}`;
   filtrarPub();
   heroTimer();
