@@ -1231,7 +1231,7 @@ const T = {
   es: {laQuiero: "La quiero", vendido: "VENDIDO", liqCorto: "Liquidación Navideña", cat: "Catálogo", casas: "Casas Raíces", h1: "Chorreadores tallados en raíces de café", intro: "Piezas únicas, hechas a mano en la Zona de Los Santos, Costa Rica. Sirven para chorrear todos los días y no existe otra igual en el mundo.", when: "Catálogo al día", todas: "Todas", coleccion: "Colección", maestra: "Maestras", clasica: "Clásicas", mini: "Mini", disp: "Disponibles", dest: "Pieza destacada", ver: "Ver pieza", trk: "Si abre este catálogo con su cuenta de Claude, contamos de forma anónima qué piezas mira, para saber cuáles gustan más.", pieza: "pieza", piezas: "piezas", gana: "Un local aliado gana", pedir: "Pedir esta pieza", fotos: "fotos", ch: n => n + (n === 1 ? " chorreador" : " chorreadores"), vacio: "Pronto publicamos las piezas de esta colección. Escríbanos y le mandamos fotos de las disponibles.", en: "En exhibición en", msg: (n, nom) => `Hola Raíces, me interesa la pieza N.° ${n} (${nom}).`, hola: "Hola Raíces, quiero información sobre sus piezas.", escribir: "Escribir a Raíces", propPara: "Propuesta para", propEsc: "Piezas escogidas para su local", propNo: "Esta propuesta ya no está disponible. Estas son las piezas de hoy.", quiero: "Quiero esta pieza en mi local", verCat: "Ver todo el catálogo"},
   en: {laQuiero: "I want it", vendido: "SOLD", liqCorto: "Christmas Clearance", cat: "Catalog", casas: "Raíces Houses", h1: "Pour-over stands carved from coffee roots", intro: "One-of-a-kind pieces, handmade in Los Santos, Costa Rica. Made for brewing every day, and there is no other like it in the world.", when: "Updated catalog", todas: "All", coleccion: "Collector", maestra: "Master", clasica: "Classic", mini: "Mini", disp: "Available", dest: "Featured piece", ver: "See piece", trk: "If you open this catalog with your Claude account, we anonymously count which pieces you view, to learn which ones people like most.", pieza: "piece", piezas: "pieces", gana: "A partner venue earns", pedir: "Ask for this piece", fotos: "photos", ch: n => n + (n === 1 ? " brewer" : " brewers"), vacio: "New pieces coming soon. Message us and we will send photos of what is available.", en: "On display at", msg: (n, nom) => `Hello Raíces, I am interested in piece No. ${n} (${nom}).`, hola: "Hello Raíces, I would like information about your pieces.", escribir: "Message Raíces", propPara: "Proposal for", propEsc: "Pieces chosen for your venue", propNo: "This proposal is no longer available. These are today's pieces.", quiero: "I want this piece for my venue", verCat: "See the whole catalog"}
 };
-const msgLiq = (p, nom, v, s, t) => ST.lang === "en" ? `Hi Raíces, I want it! Piece No. ${fmtN(p.n)} (${nom}) at ${crc(v)} from the Christmas Clearance.` : `Hola Raíces, ¡la quiero! Pieza N.° ${fmtN(p.n)} (${nom}) a ${crc(v)}, de la Liquidación Navideña.`;
+const msgLiq = (p, nom, v, s, t) => ST.lang === "en" ? `Hi Raíces, I want it! Piece No. ${fmtN(p.n)} (${nom}). I saw the Christmas Clearance: taking 2 or more pieces, ${crc(v)} each.` : `Hola Raíces, ¡la quiero! Pieza N.° ${fmtN(p.n)} (${nom}). Vi la Liquidación Navideña: llevando 2 piezas o más, a ${crc(v)} cada una.`;
 const waLink = (msg, s) => { const d = digits(s.wa); const n = d.length === 8 ? "506" + d : d; return n ? "https://wa.me/" + n + "?text=" + encodeURIComponent(msg) : "https://ig.me/m/" + encodeURIComponent(s.ig || "r_raices_cr"); };
 
 function pubSrc() {
@@ -1268,6 +1268,7 @@ function precioLiq(p) {
 /* en el catálogo publicado ya viene calculado (liqCalc); en uno viejo, se calcula con la regla */
 const liqDe = p => p.liqCalc ? (num(p.precio_liquidacion) >= LIQ_PISO && num(p.precio_liquidacion) < num(p.precio) ? num(p.precio_liquidacion) : null) : precioLiq(p);
 const enLiq = (p, s) => liqActiva(s) && vendible(p) ? liqDe(p) : null;
+const liq2 = v => ST.lang === "en" ? `Christmas Clearance: take 2 or more pieces, ${crc(v)} each` : `Liquidación Navideña: llevando 2 piezas o más, ${crc(v)} cada una`;
 const liqPct = (p, v) => Math.round((1 - v / num(p.precio)) * 100);
 const liqFinTxt = (s, en) => { const d = new Date(liqCfg(s).fin + "T12:00:00-06:00"); return d.toLocaleDateString(en ? "en-US" : "es-CR", {weekday: "long", day: "numeric", month: "long", timeZone: "America/Costa_Rica"}); };
 const precioPub = (p, s) => {
@@ -1275,7 +1276,6 @@ const precioPub = (p, s) => {
   const b = (s.bandas && s.bandas[p.linea]) || DEF.bandas[p.linea] || DEF.bandas.clasica;
   const tc = num(s.tc) || 505, u = n => "US$" + Math.round(n / tc / 5) * 5;
   const lq = enLiq(p, s);
-  if (lq) return `<s class="was">${crc(p.precio)}</s><span class="now">${crc(lq)}</span><small>${u(lq)}</small>`;
   return p.precio ? crc(p.precio) + `<small>${u(p.precio)}</small>` : crc(b[0]) + " a " + crc(b[1]) + `<small>${u(b[0])}–${u(b[1]).slice(3)}</small>`;
 };
 
@@ -1297,10 +1297,10 @@ function tarjetaPub(p, s, t, extra) {
   /* la ganancia del local solo se ve en una propuesta (extra), nunca en el catálogo público */
   const gana = extra && vendible(p) && !lq ? `<p class="gain">${t.gana} <b>${p.precio ? crc(p.precio * com / 100) : crc(b[0] * com / 100) + " a " + crc(b[1] * com / 100)}</b> (${com} %)</p>` : "";
   return `<article class="cc${sold ? " sold" : ""}${p.estado === "vendida" ? " vend" : ""}">
-    <figure class="frame" data-a="lb" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(nom)}"><div class="in">${f ? `<img src="${imgCard(f)}"${srcset(f, "(max-width:600px) 92vw, (max-width:900px) 46vw, 380px")} alt="${esc(nom)}" loading="lazy">` : ""}</div><span class="tagn">N.° ${fmtN(p.n)}</span>${lq ? `<span class="pct">−${liqPct(p, lq)} %</span>` : ""}${p.estado === "vendida" ? `<span class="sello-v">${t.vendido}</span>` : ""}${(p.fotos || []).length > 1 ? `<span class="nf">${p.fotos.length} ${t.fotos}</span>` : ""}</figure>
+    <figure class="frame" data-a="lb" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(nom)}"><div class="in">${f ? `<img src="${imgCard(f)}"${srcset(f, "(max-width:600px) 92vw, (max-width:900px) 46vw, 380px")} alt="${esc(nom)}" loading="lazy">` : ""}</div><span class="tagn">N.° ${fmtN(p.n)}</span>${p.estado === "vendida" ? `<span class="sello-v">${t.vendido}</span>` : ""}${(p.fotos || []).length > 1 ? `<span class="nf">${p.fotos.length} ${t.fotos}</span>` : ""}</figure>
     <div class="lin"><span>${esc((ST.lang === "en" ? LINEAS_EN : LINEAS)[p.linea] || "")} · ${t.ch(p.ch || 1)}</span>${estPub(p, t, s)}</div>
     <h3>${esc(nom)}</h3>${det ? `<p>${esc(det)}</p>` : ""}
-    <p class="prc${lq ? " liqp" : ""}">${precioPub(p, s)}</p>${gana}
+    <p class="prc">${precioPub(p, s)}</p>${lq ? `<p class="lbliq">🎄 ${liq2(lq)}</p>` : ""}${gana}
     ${vendible(p) ? `<a class="btn pri" href="${esc(waLink(extra || (lq ? msgLiq(p, nom, lq, s, t) : t.msg(fmtN(p.n), nom)), s))}" target="_blank" rel="noopener" data-a="waP" data-id="${esc(p.id)}">${ic("chat")}${lq ? t.laQuiero : t.pedir}</a>` : ""}
   </article>`;
 }
@@ -1336,7 +1336,7 @@ function renderPublic() {
   document.title = ST.admin ? "Vista previa · Raíces" : (ST.lang === "en" ? "Raíces Catalog" : "Catálogo Raíces");
   const lbOpen = $("#lb")?.open;
   const en = ST.lang === "en";
-  const ban = liqActiva(s) ? `<div class="liqban" role="note"><div class="wrap"><b>${en ? `🎄 Christmas Clearance – only until ${liqFinTxt(s, true)}, while they last` : `🎄 Liquidación Navideña – solo hasta el ${liqFinTxt(s)}, hasta agotar`}</b><span>${en ? `Take 3 pieces or more: ${crc(30000)} each` : `Llevando 3 piezas o más: ${crc(30000)} cada una`}</span></div></div>` : "";
+  const ban = liqActiva(s) ? `<div class="liqban" role="note"><div class="wrap"><b>${en ? `🎄 Christmas Clearance: take 2 pieces or more – only until ${liqFinTxt(s, true)}` : `🎄 Liquidación Navideña llevando 2 piezas o más – hasta el ${liqFinTxt(s)}`}</b><span>${en ? `Take 3 pieces or more: ${crc(30000)} each` : `Llevando 3 piezas o más: ${crc(30000)} cada una`}</span></div></div>` : "";
   const entrega = `<section class="pentrega"><div class="wrap"><p>${en ? "Pickup in Desamparados / San Gabriel or shipping by Correos de Costa Rica · Payment by SINPE Móvil · Your SINPE payment reserves the piece · Living in another country? We quote your shipping before you pay anything" : "Entrega en Desamparados / San Gabriel o envío por Correos · Pago por SINPE Móvil · Se aparta con el SINPE · ¿Vive en otro país? Le cotizamos el envío antes de que pague"}</p></div></section>`;
   $("#app-root").innerHTML = `<div class="pub${ST.admin ? " pv" : ""}">${prev}${nav}${ban}<main>${body}</main>${casas}${entrega}${foot}</div>${lbHTML()}`;
   filtrarPub();
@@ -1379,7 +1379,7 @@ function abrirLb(id) {
   const nom = p.nombre || "Pieza N.° " + fmtN(p.n), det = ST.lang === "en" && p.detalle_en ? p.detalle_en : p.detalle;
   $("#lbsc").innerHTML = (p.fotos || []).map((f, i) => `<figure><img src="${blob(f.w)}"${srcset(f, "(max-width:700px) 100vw, 62vw")} alt="${esc(nom)}${p.fotos.length > 1 ? ", foto " + (i + 1) + " de " + p.fotos.length : ""}"></figure>`).join("");
   $$(".lbar", d).forEach(b => b.hidden = (p.fotos || []).length < 2);
-  $("#lbtx").innerHTML = `<div class="row" style="justify-content:space-between;margin-right:50px"><span class="num">N.° ${fmtN(p.n)}</span>${estPub(p, t, s)}</div><h3 id="lb-nom">${esc(nom)}</h3><p>${esc((ST.lang === "en" ? LINEAS_EN : LINEAS)[p.linea] || "")} · ${t.ch(p.ch || 1)}${p.medidas ? " · " + esc(p.medidas) : ""}</p>${det ? `<p>${esc(det)}</p>` : ""}<p class="prc">${precioPub(p, s).replace("<small>", " <small style=\"font:500 14px var(--san);color:#6b5a4c\">")}</p>${enLiq(p, s) ? `<p class="lbliq">🎄 ${esc(t.liqCorto)} · −${liqPct(p, enLiq(p, s))} %</p>` : ""}${vendible(p) ? `<a class="btn${enLiq(p, s) ? " pri" : ""}" href="${esc(waLink(enLiq(p, s) ? msgLiq(p, nom, enLiq(p, s), s, t) : t.msg(fmtN(p.n), nom), s))}" target="_blank" rel="noopener" data-a="waP" data-id="${esc(p.id)}">${ic("chat")}${enLiq(p, s) ? t.laQuiero : t.pedir}</a>` : ""}`;
+  $("#lbtx").innerHTML = `<div class="row" style="justify-content:space-between;margin-right:50px"><span class="num">N.° ${fmtN(p.n)}</span>${estPub(p, t, s)}</div><h3 id="lb-nom">${esc(nom)}</h3><p>${esc((ST.lang === "en" ? LINEAS_EN : LINEAS)[p.linea] || "")} · ${t.ch(p.ch || 1)}${p.medidas ? " · " + esc(p.medidas) : ""}</p>${det ? `<p>${esc(det)}</p>` : ""}<p class="prc">${precioPub(p, s).replace("<small>", " <small style=\"font:500 14px var(--san);color:#6b5a4c\">")}</p>${enLiq(p, s) ? `<p class="lbliq">🎄 ${liq2(enLiq(p, s))}</p>` : ""}${vendible(p) ? `<a class="btn${enLiq(p, s) ? " pri" : ""}" href="${esc(waLink(enLiq(p, s) ? msgLiq(p, nom, enLiq(p, s), s, t) : t.msg(fmtN(p.n), nom), s))}" target="_blank" rel="noopener" data-a="waP" data-id="${esc(p.id)}">${ic("chat")}${enLiq(p, s) ? t.laQuiero : t.pedir}</a>` : ""}`;
   if (!d.open) d.showModal();
   $("#lbsc").scrollLeft = 0;
 }
