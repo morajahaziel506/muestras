@@ -117,6 +117,15 @@ button:focus-visible{outline:4px solid var(--yel);outline-offset:3px}
 #bombBtn.ready b{background:var(--yel);animation:pul .45s infinite alternate}
 #toast{position:fixed;left:50%;top:calc(80px + var(--sat));transform:translate(-50%,-30px);opacity:0;z-index:9;background:#fff;color:var(--out);border:4px solid var(--out);border-radius:999px;padding:10px 18px;font:900 17px Rubik,system-ui,sans-serif;box-shadow:0 5px 0 var(--out);transition:.3s;pointer-events:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
 #toast.on{transform:translate(-50%,0);opacity:1}
+.btn.ad{background:linear-gradient(135deg,#7d3de3,#ff3d8b);color:#fff;display:flex;flex-direction:column;align-items:center;gap:4px;line-height:1.05}
+.btn.ad small{font:800 13px Rubik,system-ui,sans-serif;opacity:.95}
+.btn.ad::after{content:'ANUNCIO';position:absolute;top:-10px;left:16px;font:900 10px Rubik,system-ui,sans-serif;background:#fff;color:var(--out);border:3px solid var(--out);border-radius:99px;padding:2px 7px}
+.btn.ad[disabled]{opacity:.55}
+#adTest{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#0b0818;text-align:center;padding:24px}
+#adTest.on{display:flex}
+#adTest .box{width:min(340px,90vw);aspect-ratio:16/10;border:4px dashed #fff;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-weight:900;font-size:22px}
+#adTest .box span{font-size:14px;font-weight:700;opacity:.8;padding:0 16px}
+#adCount{font:900 48px Rubik,system-ui,sans-serif;color:var(--yel)}
 @keyframes pul{to{transform:scale(1.08)}}
 @keyframes wob{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(3deg) scale(1.04)}}
 @media (prefers-reduced-motion:reduce){h1,.node.cur,.btn .dot,.ch,#bombBtn.ready b{animation:none}}
@@ -151,6 +160,7 @@ button:focus-visible{outline:4px solid var(--yel);outline-offset:3px}
   <h2 id="rT">¡Nivel superado!</h2>
   <div class="stars" id="rStars"><i></i><i></i><i></i></div>
   <p class="coinline"><span class="coin"></span><b id="rCoins">+0</b><small id="rTot"></small></p>
+  <div class="btns"><button id="rDouble" class="btn ad" hidden>¡Duplicá tus monedas!<small id="rDoubleT">ver un anuncio</small></button></div>
   <button id="rChest" class="chest" hidden><div class="ch"><div class="bx"></div><div class="ld"></div></div><span id="rChestT">¡Tocá el cofre del jefe!</span></button>
   <div id="rPick" style="display:contents">
     <h3>Elegí tu poder</h3>
@@ -170,6 +180,7 @@ button:focus-visible{outline:4px solid var(--yel);outline-offset:3px}
   <div class="bar"><button class="back" data-back>Volver</button><div class="pill"><span class="coin"></span><b class="cv">0</b></div></div>
   <h2>Taller</h2>
   <p class="help">Mejoras para siempre: se mantienen en todas tus partidas.</p>
+  <div class="btns"><button id="adCoins" class="btn ad" hidden>Monedas gratis<small id="adCoinsT"></small></button></div>
   <div id="shopL" class="shop"></div>
 </div>
 
@@ -194,7 +205,7 @@ button:focus-visible{outline:4px solid var(--yel);outline-offset:3px}
   <h2>¡TU BOMBA<br>EXPLOTÓ!</h2>
   <p id="overS" class="stats"></p>
   <p class="coinline"><span class="coin"></span><b id="overC">+0</b><small>te las llevás igual</small></p>
-  <div class="btns"><button id="bRetry" class="btn big">Reintentar</button><button id="bOShop" class="btn mt">Mejorar en el taller</button><button id="bOMenu" class="btn">Menú</button></div>
+  <div class="btns"><button id="bRevive" class="btn ad big" hidden>¡Revivir!<small>ver un anuncio · seguís con 60% de mecha</small></button><button id="bRetry" class="btn big">Reintentar</button><button id="bOShop" class="btn mt">Mejorar en el taller</button><button id="bOMenu" class="btn">Menú</button></div>
 </div>
 
 <div id="win" class="ov mid">
@@ -207,6 +218,7 @@ button:focus-visible{outline:4px solid var(--yel);outline-offset:3px}
 <button id="menuBtn" class="hud" aria-label="Menú"><i></i><i></i><i></i><span>MENÚ</span></button>
 <button id="bombBtn" class="hud" aria-label="Onda expansiva"><b>ONDA<small>expansiva</small></b></button>
 <div id="toast"></div>
+<div id="adTest" role="dialog" aria-label="Anuncio de prueba"><div class="box">ANUNCIO DE PRUEBA<span>En CrazyGames o Poki acá se muestra un anuncio real y vos ganás dinero con cada vista.</span></div><div id="adCount">3</div><button id="adClose" class="btn big" hidden>Cerrar</button></div>
 
 <script>
 {
@@ -363,6 +375,45 @@ function playStep(s,t){const playing=state==='play'||state==='clear'||state==='b
   if(playing&&(ltype==='boss'||fever>0||wi>=6)&&s%2===1)tone('square',midi(r+24+ARP[(s>>1)%8]),0,.08,.025,muG,t)}
 setInterval(()=>{if(!ac||ac.state!=='running'||state==='pause')return;const w=WORLDS[state==='menu'?menuW:wi];const sd=60/((state==='menu'?104:w.bpm)*(fever>0?1.15:1))/4;if(nextT<ac.currentTime-.1)nextT=ac.currentTime+.03;while(nextT<ac.currentTime+.12){playStep(step,nextT);nextT+=sd;step=(step+1)%32}},25);
 
+// ---------- ANUNCIOS (CrazyGames, Poki o modo de prueba) ----------
+function adMute(on){if(mG)mG.gain.value=on||save.mute?0:.9}
+const ADS=(()=>{
+  let q=null;try{q=new URLSearchParams(location.search).get('ads')}catch(e){}
+  const h=location.hostname||'';
+  const kind=q||(/crazygames/.test(h)?'crazygames':/poki/.test(h)?'poki':(location.protocol==='file:'||/localhost|127\.0\.0\.1|claude/.test(h))?'test':'none');
+  const A={kind,ok:kind==='test',busy:false,playing:false,lastBreak:performance.now(),cg:null,pk:null};
+  const load=src=>new Promise((res,rej)=>{const el=document.createElement('script');el.src=src;el.onload=res;el.onerror=rej;document.head.appendChild(el)});
+  A.init=async()=>{
+    if(kind==='crazygames'){try{await load('https://sdk.crazygames.com/crazygames-sdk-v3.js');await window.CrazyGames.SDK.init();A.cg=window.CrazyGames.SDK;A.ok=true}catch(e){A.ok=false}}
+    else if(kind==='poki'){try{await load('https://game-cdn.poki.com/scripts/v2/poki-sdk.js')}catch(e){}
+      if(window.PokiSDK){A.pk=window.PokiSDK;try{await A.pk.init()}catch(e){}A.ok=true;try{A.pk.gameLoadingFinished()}catch(e){}}}
+    refreshAdUI()};
+  const call=f=>{try{f()}catch(e){}};
+  A.start=()=>{if(A.playing||A.busy)return;A.playing=true;call(()=>A.cg&&A.cg.game.gameplayStart());call(()=>A.pk&&A.pk.gameplayStart())};
+  A.stop=()=>{if(!A.playing)return;A.playing=false;call(()=>A.cg&&A.cg.game.gameplayStop());call(()=>A.pk&&A.pk.gameplayStop())};
+  A.happy=()=>call(()=>A.cg&&A.cg.game.happytime());
+  function run(type,res){A.busy=true;A.stop();adMute(true);let fin=false;
+    const done=v=>{if(fin)return;fin=true;clearTimeout(to);A.busy=false;adMute(false);A.lastBreak=performance.now();res(v)};
+    const to=setTimeout(()=>done(false),75000);
+    if(A.cg)call(()=>A.cg.ad.requestAd(type==='reward'?'rewarded':'midgame',{adStarted:()=>adMute(true),adFinished:()=>done(true),adError:()=>done(false)}));
+    else if(A.pk){const pr=type==='reward'?A.pk.rewardedBreak({size:'medium',onStart:()=>adMute(true)}):A.pk.commercialBreak();Promise.resolve(pr).then(v=>done(type==='reward'?!!v:true),()=>done(false))}
+    else testAd(type==='reward').then(done)}
+  A.reward=()=>new Promise(res=>{if(!A.ok||A.busy)return res(false);run('reward',res)});
+  A.brk=()=>new Promise(res=>{if(!A.ok||A.busy)return res();if(!A.pk&&performance.now()-A.lastBreak<120000)return res();run('break',()=>res())});
+  return A})();
+function testAd(rew){return new Promise(res=>{const o=$('adTest'),b=$('adClose');let n=rew?5:3;o.classList.add('on');b.hidden=true;$('adCount').textContent=n;
+  const it=setInterval(()=>{n--;$('adCount').textContent=n;if(n<=0){clearInterval(it);b.hidden=false}},1000);
+  b.onclick=()=>{o.classList.remove('on');res(true)}})}
+function refreshAdUI(){const ok=ADS.ok;$('rDouble').hidden=!ok||$('rDouble').dataset.used==='1';$('bRevive').hidden=!ok||revived;const left=adLeft();$('adCoins').hidden=!ok;$('adCoins').disabled=left<=0;$('adCoinsT').textContent=left>0?'+'+adGift()+' monedas · quedan '+left+' hoy':'Volvé mañana por más'}
+const adGift=()=>100+Math.floor(save.max*5);
+function adLeft(){const d=dstr(new Date());if(!save.ad||save.ad.d!==d)save.ad={d,n:0};return 5-save.ad.n}
+let revived=false,lastTot=0;
+function goLevel(fn){if(ADS.busy)return;ADS.brk().then(fn)}
+function revive(){if(state!=='over')return;revived=true;state='play';overShown=false;P.alive=true;P.hp=Math.round(P.maxhp*.6);P.inv=3;ebul=[];hz=[];pend=[];
+  for(const e of enemies)if(!e.dead&&!e.boss&&Math.hypot(e.x-P.x,e.y-P.y)<230)kill(e);
+  explodeFX(P.x,P.y,160,FACE);addP(4,P.x,P.y,0,0,.7,260,'#fff',10);bigWord('¡REVIVISTE!','con 60% de mecha',null,null,70,1.6,'#5fe3c0');sfx.up();vib([30,30,80]);
+  hideAll();showHud(true);last=performance.now();ADS.start()}
+
 // ---------- JUGADOR ----------
 function newPlayer(){const sh=save.shop,dk=1+sh.dmg*.06;return{x:W/2,y:H/2,vx:0,vy:0,r:15,hp:100+sh.hp*10,maxhp:100+sh.hp*10,inv:0,ang:-Math.PI/2,fireT:0,wave:0,caos:0,alive:true,thr:0,hurtT:0,
   dmg:10*dk,dmgK:dk,rate:4.5,multi:1,boom:0,pierce:0,bounce:0,speed:3.6,magnet:90+sh.mag*15,orbs:0,chain:0,crit:.05,waveMul:1,nova:0,size:1,regen:0,picks:[]}}
@@ -386,7 +437,7 @@ function startLevel(n){
   else if(ltype==='boss')bigWord('¡JEFE!',w.boss,null,null,70,2.4,'#ffe14d');
   else if(ltype==='bonus')bigWord('¡BONUS!','25 segundos · todo da monedas',null,null,70,2.4,'#ffe14d');
   else bigWord('NIVEL '+(wi+1)+'-'+(sub+1),'¡a explotar!',null,null,52,2,'#fff');
-  sfx.up()}
+  revived=false;ADS.start();sfx.up()}
 function newGame(){initAudio();P=newPlayer();score=0;maxCombo=0;save.run=null;persist();startLevel(0)}
 function playMain(){if(save.run&&save.run.level<NL)continueGame();else newGame()}
 function continueGame(){const r=save.run;initAudio();P=newPlayer();(r.picks||[]).forEach(applyUp);P.hp=P.maxhp;score=r.score|0;maxCombo=0;startLevel(clamp(r.level|0,0,NL-1))}
@@ -905,24 +956,24 @@ function refreshMenu(){setCoins();const st=Object.values(save.stars).reduce((a,b
   $('mProg').textContent=save.max>0?'Nivel '+(Math.min(save.max,NL-1)+1)+' de '+NL+' · '+st+' de '+NL*3+' estrellas · '+EVO[curStage()].n:'60 niveles · 12 mundos · todo explota';
   const r=save.run;$('bPlay').textContent=r&&r.level<NL&&r.level>0?'¡Jugar! · nivel '+(Math.floor(r.level/5)+1)+'-'+(r.level%5+1):'¡Jugar!';
   $('giftDot').hidden=!giftReady()}
-function goMenu(){state='menu';hideAll();show('menu');showHud(false);fx=[];enemies=[];bullets=[];ebul=[];words=[];texts=[];amb=[];bolts=[];bossRef=null;fever=0;initMenuBalls();refreshMenu()}
+function goMenu(){ADS.stop();state='menu';hideAll();show('menu');showHud(false);fx=[];enemies=[];bullets=[];ebul=[];words=[];texts=[];amb=[];bolts=[];bossRef=null;fever=0;initMenuBalls();refreshMenu()}
 function showMap(){const el=$('worlds'),cur=Math.min(save.max,NL-1);
   el.innerHTML=WORLDS.map((w,i)=>'<section class="ws" style="--a:'+w.bg[0]+';--b:'+(w.k==='rainbow'?'#ff9ccb':w.bg[1])+'"><header><small>MUNDO '+(i+1)+' · '+EVO[stageOf(i)].n+'</small><b>'+w.n+'</b><span>'+w.d+'</span></header><div class="path">'+[0,1,2,3,4].map(s=>{const n=i*5+s,lock=n>save.max,st=save.stars[n]||0;return '<button class="node p'+s+(s===4?' boss':s===2?' bonus':'')+(n===cur?' cur':'')+'" data-n="'+n+'"'+(lock?' disabled':'')+'><b>'+(s===4?'JEFE':s===2?'BONUS':(i+1)+'-'+(s+1))+'</b><span class="st">'+'★'.repeat(st)+'☆'.repeat(3-st)+'</span></button>'}).join('')+'</div></section>').join('');
   hideAll();show('map');setCoins();requestAnimationFrame(()=>{const n=el.querySelector('.node.cur');if(n)n.scrollIntoView({block:'center'})})}
 function upStat(u){if(u.id==='coins'){const c=Math.floor(save.coins+runCoins);return[u.lab,c,c+100+L*6]}if(u.id==='heal')return[u.lab,Math.round(P.hp),Math.round(P.maxhp)];const c=Object.assign({},P,{picks:[]});u.f(c);return[u.lab,u.g(P),u.g(c)]}
 function cardHTML(u,i){const st=upStat(u),lv=cnt(u.id),mx=u.max||0;
   return '<button class="card r'+u.r+'" style="--c:'+RC[u.r]+'" data-i="'+i+'"><canvas class="ill" data-id="'+u.id+'"></canvas><div class="ct"><i>'+RAR[u.r]+'</i><b>'+u.n+'</b><span>'+u.d+'</span><p class="stat">'+st[0]+': <s>'+fmt(st[1])+'</s> → <strong>'+fmt(st[2])+'</strong></p>'+(mx?'<u class="pips">'+Array.from({length:mx},(_,k)=>'<em class="'+(k<lv?'on':k===lv?'nx':'')+'"></em>').join('')+'</u>':'')+'</div></button>'}
-function showResults(){state='res';showHud(false);fever=0;
+function showResults(){state='res';showHud(false);fever=0;ADS.stop();if(ltype==='boss')ADS.happy();
   const fr=P.hp/P.maxhp,st=ltype==='bonus'?(kills>=45+L?3:kills>=25+L*.5?2:1):(fr>=.75?3:fr>=.4?2:1);
   const base=Math.round((12+L*2.2)*(1+.5*(st-1))*coinMul()),tot=base+Math.floor(runCoins);
-  save.coins+=tot;runCoins=0;save.stars[L]=Math.max(save.stars[L]||0,st);save.max=Math.max(save.max,Math.min(NL-1,L+1));save.best=Math.max(save.best,score);persist();
+  lastTot=tot;$('rDouble').dataset.used='';$('rDoubleT').textContent='ver un anuncio · +'+tot+' monedas más';save.coins+=tot;runCoins=0;save.stars[L]=Math.max(save.stars[L]||0,st);save.max=Math.max(save.max,Math.min(NL-1,L+1));save.best=Math.max(save.best,score);persist();
   $('rT').textContent=ltype==='boss'?'¡JEFE DERROTADO!':ltype==='bonus'?'¡BONUS COMPLETADO!':'¡Nivel '+(wi+1)+'-'+(sub+1)+' superado!';
   const ss=$('rStars').children;for(const s of ss)s.classList.remove('on');for(let i=0;i<st;i++)setTimeout(()=>{ss[i].classList.add('on');sfx.star(i);vib(25)},350+i*380);
   const rc=$('rCoins'),t0=performance.now();$('rTot').textContent='';(function cu(){const q=Math.min(1,(performance.now()-t0)/1100);rc.textContent='+'+Math.round(tot*q);if(q<1){if(Math.random()<.5)sfx.coin();requestAnimationFrame(cu)}else $('rTot').textContent='total '+Math.floor(save.coins).toLocaleString('es')})();
   const boss=ltype==='boss',last=L>=NL-1;$('rChest').hidden=!boss;$('rChest').classList.remove('open');$('rChestT').textContent='¡Tocá el cofre del jefe!';
   $('rPick').hidden=boss||last;$('rFinal').hidden=true;
   if(!last){curOpts=rollUps(3);$('cards').innerHTML=curOpts.map(cardHTML).join('')}
-  hideAll();show('res')}
+  hideAll();show('res');refreshAdUI()}
 function openChest(){const c=$('rChest');if(c.classList.contains('open'))return;c.classList.add('open');sfx.chest();vib([40,40,100]);
   const coins=Math.round((80+L*10)*coinMul());let msg='+'+coins+' monedas';const locked=ACC.filter(a=>!save.acc.includes(a.id));
   if(locked.length&&Math.random()<.4){const a=locked[0];save.acc.push(a.id);msg+=' · ¡nuevo accesorio: '+a.n+'!'}
@@ -930,27 +981,30 @@ function openChest(){const c=$('rChest');if(c.classList.contains('open'))return;
   setTimeout(()=>{if(L>=NL-1)$('rFinal').hidden=false;else{$('rPick').hidden=false;regIlls()}},700)}
 function choose(i,el){const u=curOpts[i];if(!u||state!=='res')return;state='picking';if(el)el.classList.add('pick');sfx.up();vib(20);
   setTimeout(()=>{applyUp(u.id);P.hp=Math.min(P.maxhp,P.hp+P.maxhp*.35);nextLv=L+1;save.run={level:nextLv,picks:P.picks.slice(),score};persist();
-    if(nextLv%10===0)showEvo(nextLv);else startLevel(nextLv)},260)}
+    if(nextLv%10===0)showEvo(nextLv);else goLevel(()=>startLevel(nextLv))},260)}
 function showEvo(n){state='evo';evoFrom=stageOf(Math.floor((n-1)/5));evoTo=stageOf(Math.floor(n/5));$('evoN').textContent=EVO[evoFrom].n+' → '+EVO[evoTo].n;hideAll();show('evo');sfx.chest();vib([60,40,120])}
-function showOver(){overShown=true;state='over';const c=Math.floor(runCoins);save.coins+=c;runCoins=0;save.best=Math.max(save.best,score);persist();$('overS').textContent='Llegaste al nivel '+(wi+1)+'-'+(sub+1)+' · '+score.toLocaleString('es')+' puntos';$('overC').textContent='+'+c;hideAll();show('over')}
+function showOver(){overShown=true;state='over';ADS.stop();const c=Math.floor(runCoins);save.coins+=c;runCoins=0;save.best=Math.max(save.best,score);persist();$('overS').textContent='Llegaste al nivel '+(wi+1)+'-'+(sub+1)+' · '+score.toLocaleString('es')+' puntos';$('overC').textContent='+'+c;hideAll();show('over');refreshAdUI()}
 function showWin(){state='win';showHud(false);save.best=Math.max(save.best,score);save.run=null;save.max=NL-1;save.coins+=2000;persist();$('winS').textContent=score.toLocaleString('es')+' puntos · combo máximo '+maxCombo+' · +2000 monedas';hideAll();show('win')}
-function showShop(){$('shopL').innerHTML=SHOP.map(s=>{const l=save.shop[s.id],mx=l>=s.max,pr=Math.round(s.cost*Math.pow(1.55,l));return '<div class="shopi"><canvas class="ill" data-id="'+s.ill+'"></canvas><div><b>'+s.n+'</b><span>'+s.d+'</span><p class="stat">'+s.lab+': <s>'+fmt(s.g(l))+'</s>'+(mx?' · máximo':' → <strong>'+fmt(s.g(l+1))+'</strong>')+'</p><u class="pips">'+Array.from({length:s.max},(_,k)=>'<em class="'+(k<l?'on':'')+'"></em>').join('')+'</u></div><button class="buy" data-s="'+s.id+'"'+(mx||save.coins<pr?' disabled':'')+'>'+(mx?'Listo':'<span class="coin"></span>'+pr)+'</button></div>'}).join('');hideAll();show('shop');setCoins()}
+function showShop(){setTimeout(refreshAdUI);$('shopL').innerHTML=SHOP.map(s=>{const l=save.shop[s.id],mx=l>=s.max,pr=Math.round(s.cost*Math.pow(1.55,l));return '<div class="shopi"><canvas class="ill" data-id="'+s.ill+'"></canvas><div><b>'+s.n+'</b><span>'+s.d+'</span><p class="stat">'+s.lab+': <s>'+fmt(s.g(l))+'</s>'+(mx?' · máximo':' → <strong>'+fmt(s.g(l+1))+'</strong>')+'</p><u class="pips">'+Array.from({length:s.max},(_,k)=>'<em class="'+(k<l?'on':'')+'"></em>').join('')+'</u></div><button class="buy" data-s="'+s.id+'"'+(mx||save.coins<pr?' disabled':'')+'>'+(mx?'Listo':'<span class="coin"></span>'+pr)+'</button></div>'}).join('');hideAll();show('shop');setCoins()}
 function showSkins(){$('evoInfo').textContent='Tu bomba cambia sola con cada mundo: ahora es '+EVO[curStage()].n+'. Los accesorios se compran con monedas o salen en los cofres de jefe.';
   $('skinL').innerHTML=ACC.map(a=>{const own=save.acc.includes(a.id),eq=save.eq===a.id;return '<button class="skin'+(eq?' eq':'')+'" data-a="'+a.id+'"><canvas class="ill" data-id="acc:'+a.id+'"></canvas><b>'+a.n+'</b><span>'+(eq?'Puesto':own?'Tocá para usar':'<span class="coin"></span>'+a.c)+'</span></button>'}).join('');hideAll();show('skins');setCoins()}
 function claimGift(){if(!giftReady()){toast('Ya abriste el regalo de hoy. ¡Volvé mañana!');return}const y=new Date();y.setDate(y.getDate()-1);save.daily.streak=save.daily.last===dstr(y)?Math.min(7,save.daily.streak+1):1;save.daily.last=dstr(new Date());const c=50*save.daily.streak+25;save.coins+=c;persist();refreshMenu();toast('¡Regalo del día '+save.daily.streak+'! +'+c+' monedas');sfx.chest();vib([30,30,80]);for(let i=0;i<6;i++)explodeFX(rnd(60,W-60),rnd(60,H-60),50,['#ffd23d','#fff','#ff8a1f'])}
-function pause(){if(state!=='play'&&state!=='clear'&&state!=='bossdeath')return;prevState=state;state='pause';joy=null;show('pause')}
-function resume(){if(state!=='pause')return;state=prevState;$('pause').classList.remove('on');ills=[];last=performance.now()}
-function setMute(m){save.mute=m;persist();if(mG)mG.gain.value=m?0:.9;$('bSound').textContent='Sonido: '+(m?'no':'sí')}
+function pause(){if(state!=='play'&&state!=='clear'&&state!=='bossdeath')return;ADS.stop();prevState=state;state='pause';joy=null;show('pause')}
+function resume(){if(state!=='pause')return;state=prevState;$('pause').classList.remove('on');ills=[];last=performance.now();ADS.start()}
+function setMute(m){save.mute=m;persist();if(mG)mG.gain.value=m||ADS.busy?0:.9;$('bSound').textContent='Sonido: '+(m?'no':'sí')}
 function setVib(v){save.vib=v;persist();$('bVib').textContent='Vibrar: '+(v?'sí':'no')}
 
 $('bPlay').onclick=playMain;$('bMap').onclick=()=>{initAudio();backTo='menu';showMap()};$('bShop').onclick=()=>{initAudio();backTo='menu';showShop()};$('bSkins').onclick=()=>{initAudio();backTo='menu';showSkins()};$('bGift').onclick=()=>{initAudio();claimGift()};
 document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{if(backTo==='over'){hideAll();show('over');state='over'}else goMenu()});
 $('worlds').onclick=e=>{const b=e.target.closest('.node');if(b&&!b.disabled)startAt(+b.dataset.n)};
 $('cards').onclick=e=>{const b=e.target.closest('.card');if(b)choose(+b.dataset.i,b)};
-$('rChest').onclick=openChest;$('rFinal').onclick=showWin;$('evoGo').onclick=()=>startLevel(nextLv);
+$('rChest').onclick=openChest;$('rFinal').onclick=showWin;$('evoGo').onclick=()=>goLevel(()=>startLevel(nextLv));
 $('shopL').onclick=e=>{const b=e.target.closest('.buy');if(!b||b.disabled)return;const s=SHOP.find(x=>x.id===b.dataset.s),l=save.shop[s.id],pr=Math.round(s.cost*Math.pow(1.55,l));if(l>=s.max||save.coins<pr)return;save.coins-=pr;save.shop[s.id]++;persist();sfx.chest();vib(40);toast('¡'+s.n+' mejorado!');const sc=$('shop').scrollTop;showShop();$('shop').scrollTop=sc};
 $('skinL').onclick=e=>{const b=e.target.closest('.skin');if(!b)return;const a=ACC.find(x=>x.id===b.dataset.a);if(!save.acc.includes(a.id)){if(save.coins<a.c){toast('Te faltan '+(a.c-Math.floor(save.coins))+' monedas');return}save.coins-=a.c;save.acc.push(a.id);sfx.chest();toast('¡Compraste '+a.n+'!')}else sfx.up();save.eq=a.id;persist();vib(25);const sc=$('skins').scrollTop;showSkins();$('skins').scrollTop=sc};
-$('bRetry').onclick=retry;$('bOShop').onclick=()=>{backTo='over';showShop()};$('bOMenu').onclick=goMenu;$('bAgain').onclick=newGame;$('bWMenu').onclick=goMenu;
+$('bRetry').onclick=()=>goLevel(retry);
+$('bRevive').onclick=()=>{if(revived)return;ADS.reward().then(ok=>{if(ok)revive();else toast('El anuncio no se pudo mostrar')})};
+$('rDouble').onclick=()=>{const b=$('rDouble');if(b.dataset.used==='1')return;ADS.reward().then(ok=>{if(!ok){toast('El anuncio no se pudo mostrar');return}b.dataset.used='1';save.coins+=lastTot;persist();b.hidden=true;$('rCoins').textContent='+'+lastTot*2;$('rTot').textContent='total '+Math.floor(save.coins).toLocaleString('es');sfx.chest();vib([30,30,80]);toast('¡Monedas duplicadas! +'+lastTot)})};
+$('adCoins').onclick=()=>{if(adLeft()<=0)return;ADS.reward().then(ok=>{if(!ok){toast('El anuncio no se pudo mostrar');return}const g=adGift();save.ad.n++;save.coins+=g;persist();sfx.chest();vib([30,30,80]);toast('¡+'+g+' monedas!');const sc=$('shop').scrollTop;showShop();$('shop').scrollTop=sc})};$('bOShop').onclick=()=>{backTo='over';showShop()};$('bOMenu').onclick=goMenu;$('bAgain').onclick=newGame;$('bWMenu').onclick=goMenu;
 $('bResume').onclick=resume;$('bRestart').onclick=()=>{$('pause').classList.remove('on');retry()};$('bQuit').onclick=()=>{save.run={level:L,picks:snap.picks,score:snap.score};persist();goMenu()};
 $('bSound').onclick=()=>setMute(!save.mute);$('bVib').onclick=()=>{setVib(!save.vib);vib(30)};
 menuBtn.addEventListener('click',pause);
@@ -974,7 +1028,7 @@ addEventListener('resize',resize);
 let last=performance.now();
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;try{update(dt);render();if(ills.length)drawIlls()}catch(err){console.error(err);ctx=gctx}requestAnimationFrame(loop)}
 function boot(d){if(d&&d.save&&typeof d.save==='object'&&d.save.v===2&&(d.save.max|0)>save.max){Object.assign(save,d.save);persist()}
-  setMute(save.mute);setVib(save.vib);resize();initMenuBalls();refreshMenu();regIlls();requestAnimationFrame(loop)}
+  setMute(save.mute);setVib(save.vib);resize();ADS.init();initMenuBalls();refreshMenu();regIlls();requestAnimationFrame(loop)}
 const hot=window.claude&&window.claude.hot;
 try{hot&&hot.snapshot&&hot.snapshot(()=>({save}))}catch(e){}
 if(hot&&hot.ready)hot.ready(boot);else boot(hot&&hot.data||{});
